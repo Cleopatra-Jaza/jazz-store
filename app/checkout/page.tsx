@@ -17,6 +17,7 @@ export default function CheckoutPage() {
   const [orderId, setOrderId] = useState<string | null>(null);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setMounted(true);
   }, []);
 
@@ -34,6 +35,7 @@ export default function CheckoutPage() {
       address: String(form.get("address") ?? ""),
       city: String(form.get("city") ?? ""),
       notes: String(form.get("notes") ?? ""),
+      website: String(form.get("website") ?? ""),
       items: items.map((i) => ({
         slug: i.slug,
         color: i.color,
@@ -111,6 +113,14 @@ export default function CheckoutPage() {
             <input name="address" required placeholder="Delivery address" className={inputClass} />
             <input name="city" required placeholder="City" className={inputClass} />
             <textarea name="notes" rows={3} placeholder="Notes (optional)" className={inputClass} />
+            <input
+              type="text"
+              name="website"
+              tabIndex={-1}
+              autoComplete="off"
+              className="hidden"
+              aria-hidden="true"
+            />
             {error && (
               <p role="alert" className="text-sm text-red-500">
                 {error}

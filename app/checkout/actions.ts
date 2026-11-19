@@ -1,6 +1,8 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { getClientIp } from "@/lib/admin-auth";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export interface CheckoutItemInput {
   slug: string;
@@ -17,42 +19,105 @@ export interface CheckoutInput {
   city: string;
   notes?: string;
   items: CheckoutItemInput[];
+  website?: string; // honeypot
 }
 
 export type CheckoutResult =
   | { ok: true; orderId: string }
   | { ok: false; error: string };
 
-export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> {
-  const customerName = input.customerName?.trim() ?? "";
-  const phone = input.phone?.trim() ?? "";
-  const email = input.email?.trim() || null;
-  const address = input.address?.trim() ?? "";
-  const city = input.city?.trim() ?? "";
-  const notes = input.notes?.trim() || null;
+const NAME_MAX = 80;
+const ADDRESS_MAX = 200;
+const CITY_MAX = 60;
+const NOTES_MAX = 300;
+const EMAIL_MAX = 120;
+const SLUG_MAX = 80;
 
-  if (!customerName || !address || !city) {
-    return { ok: false, error: "Please fill in your name, address and city." };
+function normalizePhone(input: string): string | null {
+  const digits = input.replace(/\D/g, "");
+  if (/^947\d{8}$/.test(digits)) return "0" + digits.slice(2);
+  if (/^07\d{8}$/.test(digits)) return digits;
+  if (/^7\d{8}$/.test(digits)) return "0" + digits;
+  return null;
+}
+
+export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> {
+  // Honeypot: silently accept without creating an order.
+  if (input?.website && String(input.website).trim() !== "") {
+    return { ok: true, orderId: "received" };
   }
-  if (phone.replace(/\D/g, "").length < 9) {
-    return { ok: false, error: "Please enter a valid phone number." };
+
+  const ip = await getClientIp();
+  const rl = checkRateLimit(`checkout:${ip}`, 10, 15 * 60 * 1000);
+  if (!rl.allowed) {
+    return { ok: false, error: "Too many requests. Please try again later." };
   }
-  if (email && !/^\S+@\S+\.\S+$/.test(email)) {
-    return { ok: false, error: "Please enter a valid email address." };
+
+  const customerName = String(input?.customerName ?? "").trim();
+  const phoneRaw = String(input?.phone ?? "").trim();
+  const email = String(input?.email ?? "").trim();
+  const address = String(input?.address ?? "").trim();
+  const city = String(input?.city ?? "").trim();
+  const notes = String(input?.notes ?? "").trim();
+
+  if (!customerName || customerName.length > NAME_MAX) {
+    return { ok: false, error: "Please enter a valid name (max 80 characters)." };
   }
-  if (
-    !Array.isArray(input.items) ||
-    input.items.length === 0 ||
-    input.items.length > 50
-  ) {
+  const phone = normalizePhone(phoneRaw);
+  if (!phone) {
+    return {
+      ok: false,
+      error: "Please enter a valid Sri Lankan mobile number (07XXXXXXXX).",
+    };
+  }
+  if (email) {
+    if (email.length > EMAIL_MAX || !/^\S+@\S+\.\S+$/.test(email)) {
+      return { ok: false, error: "Please enter a valid email address." };
+    }
+  }
+  if (!address || address.length > ADDRESS_MAX) {
+    return { ok: false, error: "Please enter a valid address (max 200 characters)." };
+  }
+  if (!city || city.length > CITY_MAX) {
+    return { ok: false, error: "Please enter a valid city (max 60 characters)." };
+  }
+  if (notes.length > NOTES_MAX) {
+    return { ok: false, error: "Notes must be 300 characters or fewer." };
+  }
+
+  if (!Array.isArray(input?.items) || input.items.length === 0) {
     return { ok: false, error: "Your cart is empty." };
   }
+  if (input.items.length > 50) {
+    return { ok: false, error: "Too many items in your cart." };
+  }
 
-  const slugs = [...new Set(input.items.map((i) => i.slug))];
-  const products = await prisma.product.findMany({
-    where: { slug: { in: slugs } },
-    include: { variants: true },
-  });
+  const cleanedItems: CheckoutItemInput[] = [];
+  for (const item of input.items) {
+    const slug = String(item?.slug ?? "").trim();
+    const color = String(item?.color ?? "").trim();
+    const size = String(item?.size ?? "").trim();
+    const quantity = Number(item?.quantity);
+    if (!slug || slug.length > SLUG_MAX || !color || color.length > SLUG_MAX || !size || size.length > SLUG_MAX) {
+      return { ok: false, error: "Invalid item in your cart." };
+    }
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10) {
+      return { ok: false, error: "Invalid quantity in your cart." };
+    }
+    cleanedItems.push({ slug, color, size, quantity });
+  }
+
+  const slugs = [...new Set(cleanedItems.map((i) => i.slug))];
+  let products;
+  try {
+    products = await prisma.product.findMany({
+      where: { slug: { in: slugs } },
+      include: { variants: true },
+    });
+  } catch (e) {
+    console.error("placeOrder lookup failed", e);
+    return { ok: false, error: "Could not place your order. Please try again." };
+  }
   const bySlug = new Map(products.map((p) => [p.slug, p]));
 
   const orderItems: {
@@ -65,7 +130,7 @@ export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> 
   }[] = [];
   let subtotal = 0;
 
-  for (const item of input.items) {
+  for (const item of cleanedItems) {
     const product = bySlug.get(item.slug);
     if (!product) {
       return { ok: false, error: "An item in your cart is no longer available." };
@@ -75,13 +140,6 @@ export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> 
     }
     if (!product.sizes.includes(item.size)) {
       return { ok: false, error: `${product.name}: selected size is unavailable.` };
-    }
-    if (
-      !Number.isInteger(item.quantity) ||
-      item.quantity < 1 ||
-      item.quantity > 10
-    ) {
-      return { ok: false, error: "Invalid quantity in your cart." };
     }
 
     const unitPrice = Number(product.price);
@@ -101,10 +159,10 @@ export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> 
       data: {
         customerName,
         phone,
-        email,
+        email: email || null,
         address,
         city,
-        notes,
+        notes: notes || null,
         subtotal: Math.round(subtotal * 100) / 100,
         items: { create: orderItems },
       },

@@ -7,7 +7,6 @@ import {
   useEffect,
   useState,
 } from "react";
-import type { Product } from "@/data/products";
 
 export interface CartItem {
   key: string;
@@ -62,6 +61,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setItems(loadFromStorage());
     setHydrated(true);
   }, []);
