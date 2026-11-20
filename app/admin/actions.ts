@@ -48,10 +48,48 @@ export async function updateOrderStatus(formData: FormData): Promise<void> {
 
   if (!orderId || !(status in OrderStatus)) return;
 
-  await prisma.order.update({
+  const order = await prisma.order.findUnique({
     where: { id: orderId },
-    data: { status: status as OrderStatus },
+    include: { items: true },
   });
+  if (!order || order.status === OrderStatus.CANCELLED) return;
+
+  if (status === OrderStatus.CANCELLED) {
+    await prisma.$transaction(async (tx) => {
+      const updated = await tx.order.updateMany({
+        where: { id: orderId, status: { not: OrderStatus.CANCELLED } },
+        data: { status: OrderStatus.CANCELLED },
+      });
+      if (updated.count !== 1) return;
+
+      if (order.stockDeducted) {
+        const totals = new Map<string, number>();
+        for (const item of order.items) {
+          totals.set(
+            item.productSlug,
+            (totals.get(item.productSlug) ?? 0) + item.quantity
+          );
+        }
+        for (const [slug, qty] of totals) {
+          await tx.product
+            .update({
+              where: { slug },
+              data: { stock: { increment: qty } },
+            })
+            .catch(() => undefined);
+        }
+        await tx.order.update({
+          where: { id: orderId },
+          data: { stockDeducted: false },
+        });
+      }
+    });
+  } else {
+    await prisma.order.update({
+      where: { id: orderId },
+      data: { status: status as OrderStatus },
+    });
+  }
 
   revalidatePath("/admin");
 }

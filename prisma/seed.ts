@@ -39,7 +39,7 @@ async function main() {
         sizes: data.sizes,
         variants: { deleteMany: {}, create: variants },
       },
-      create: { slug: p.slug, ...data, variants: { create: variants } },
+      create: { slug: p.slug, ...data, stock: 20, variants: { create: variants } },
     });
   }
   console.log(`Seeded ${products.length} products`);

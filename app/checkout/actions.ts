@@ -3,6 +3,8 @@
 import { prisma } from "@/lib/prisma";
 import { getClientIp } from "@/lib/admin-auth";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { Prisma } from "@prisma/client";
+import { randomUUID } from "node:crypto";
 
 export interface CheckoutItemInput {
   slug: string;
@@ -23,7 +25,7 @@ export interface CheckoutInput {
 }
 
 export type CheckoutResult =
-  | { ok: true; orderId: string }
+  | { ok: true; orderId: string; orderNumber: string; publicToken: string }
   | { ok: false; error: string };
 
 const NAME_MAX = 80;
@@ -33,6 +35,35 @@ const NOTES_MAX = 300;
 const EMAIL_MAX = 120;
 const SLUG_MAX = 80;
 
+const recentOrders = new Map<
+  string,
+  { orderId: string; orderNumber: string; publicToken: string; expiresAt: number }
+>();
+
+function cleanupRecent(now: number) {
+  for (const [key, value] of recentOrders) {
+    if (value.expiresAt <= now) recentOrders.delete(key);
+  }
+}
+
+class InsufficientStockError extends Error {
+  constructor(
+    public productName: string,
+    public available: number
+  ) {
+    super("insufficient stock");
+  }
+}
+
+function generateOrderNumber(): string {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let code = "JZ-";
+  for (let i = 0; i < 6; i++) {
+    code += alphabet[Math.floor(Math.random() * alphabet.length)];
+  }
+  return code;
+}
+
 function normalizePhone(input: string): string | null {
   const digits = input.replace(/\D/g, "");
   if (/^947\d{8}$/.test(digits)) return "0" + digits.slice(2);
@@ -41,10 +72,21 @@ function normalizePhone(input: string): string | null {
   return null;
 }
 
+function dedupeKey(
+  ip: string,
+  customerName: string,
+  phone: string,
+  items: CheckoutItemInput[]
+): string {
+  return `${ip}|${customerName}|${phone}|${items
+    .map((i) => `${i.slug}:${i.color}:${i.size}:${i.quantity}`)
+    .join(",")}`;
+}
+
 export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> {
   // Honeypot: silently accept without creating an order.
   if (input?.website && String(input.website).trim() !== "") {
-    return { ok: true, orderId: "received" };
+    return { ok: true, orderId: "received", orderNumber: "JZ-000000", publicToken: randomUUID() };
   }
 
   const ip = await getClientIp();
@@ -119,6 +161,7 @@ export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> 
     return { ok: false, error: "Could not place your order. Please try again." };
   }
   const bySlug = new Map(products.map((p) => [p.slug, p]));
+  const byId = new Map(products.map((p) => [p.id, p]));
 
   const orderItems: {
     productSlug: string;
@@ -154,23 +197,102 @@ export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> 
     });
   }
 
-  try {
-    const order = await prisma.order.create({
-      data: {
-        customerName,
-        phone,
-        email: email || null,
-        address,
-        city,
-        notes: notes || null,
-        subtotal: Math.round(subtotal * 100) / 100,
-        items: { create: orderItems },
-      },
-      select: { id: true },
-    });
-    return { ok: true, orderId: order.id };
-  } catch (e) {
-    console.error("placeOrder failed", e);
-    return { ok: false, error: "Could not place your order. Please try again." };
+  // Aggregate requested quantity per product for atomic stock decrement.
+  const totals = new Map<string, number>();
+  for (const item of cleanedItems) {
+    const product = bySlug.get(item.slug)!;
+    totals.set(product.id, (totals.get(product.id) ?? 0) + item.quantity);
   }
+
+  // Friendly pre-check (transaction still enforces atomically).
+  for (const [productId, qty] of totals) {
+    const product = byId.get(productId)!;
+    if (product.stock < qty) {
+      return {
+        ok: false,
+        error: `${product.name}: only ${product.stock} left in stock.`,
+      };
+    }
+  }
+
+  // Server-side duplicate guard (best-effort, per instance).
+  const key = dedupeKey(ip, customerName, phone, cleanedItems);
+  const now = Date.now();
+  cleanupRecent(now);
+  const recent = recentOrders.get(key);
+  if (recent && recent.expiresAt > now) {
+    return {
+      ok: true,
+      orderId: recent.orderId,
+      orderNumber: recent.orderNumber,
+      publicToken: recent.publicToken,
+    };
+  }
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const order = await prisma.$transaction(async (tx) => {
+        for (const [productId, qty] of totals) {
+          const product = byId.get(productId)!;
+          const res = await tx.product.updateMany({
+            where: { id: productId, stock: { gte: qty } },
+            data: { stock: { decrement: qty } },
+          });
+          if (res.count !== 1) {
+            throw new InsufficientStockError(product.name, product.stock);
+          }
+        }
+
+        const created = await tx.order.create({
+          data: {
+            customerName,
+            phone,
+            email: email || null,
+            address,
+            city,
+            notes: notes || null,
+            subtotal: Math.round(subtotal * 100) / 100,
+            orderNumber: generateOrderNumber(),
+            publicToken: randomUUID(),
+            stockDeducted: true,
+            items: { create: orderItems },
+          },
+          select: { id: true, orderNumber: true, publicToken: true },
+        });
+        return created;
+      });
+
+      recentOrders.set(key, {
+        orderId: order.id,
+        orderNumber: order.orderNumber!,
+        publicToken: order.publicToken!,
+        expiresAt: Date.now() + 10_000,
+      });
+
+      return {
+        ok: true,
+        orderId: order.id,
+        orderNumber: order.orderNumber!,
+        publicToken: order.publicToken!,
+      };
+    } catch (e) {
+      if (e instanceof InsufficientStockError) {
+        return {
+          ok: false,
+          error: `${e.productName}: only ${e.available} left in stock.`,
+        };
+      }
+      if (
+        e instanceof Prisma.PrismaClientKnownRequestError &&
+        e.code === "P2002" &&
+        attempt < 2
+      ) {
+        continue;
+      }
+      console.error("placeOrder failed", e);
+      return { ok: false, error: "Could not place your order. Please try again." };
+    }
+  }
+
+  return { ok: false, error: "Could not place your order. Please try again." };
 }

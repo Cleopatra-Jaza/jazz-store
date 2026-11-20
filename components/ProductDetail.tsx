@@ -28,6 +28,8 @@ export default function ProductDetail({ product }: ProductDetailProps) {
   const selectedVariant = product.variants[selectedVariantIndex];
   const isOneSize = product.sizes.length === 1 && product.sizes[0] === "One Size";
   const sizeRequired = !isOneSize;
+  const stock = product.stock ?? null;
+  const outOfStock = stock === 0;
 
   useEffect(
     () => () => {
@@ -37,6 +39,7 @@ export default function ProductDetail({ product }: ProductDetailProps) {
   );
 
   const handleAdd = () => {
+    if (outOfStock) return;
     if (sizeRequired && !selectedSize) return;
     addItem(
       {
@@ -176,7 +179,7 @@ export default function ProductDetail({ product }: ProductDetailProps) {
             <span className="w-9 text-center text-foreground">{quantity}</span>
             <button
               type="button"
-              onClick={() => setQuantity((q) => Math.min(10, q + 1))}
+              onClick={() => setQuantity((q) => Math.min(stock ?? 10, q + 1))}
               className="w-9 h-9 rounded-full border border-border text-foreground hover:bg-surface"
             >
               +
@@ -189,12 +192,17 @@ export default function ProductDetail({ product }: ProductDetailProps) {
             variant="primary"
             size="lg"
             onClick={handleAdd}
-            disabled={sizeRequired && !selectedSize}
+            disabled={outOfStock || (sizeRequired && !selectedSize)}
           >
-            {added ? "Added ✓" : "Add to cart"}
+            {outOfStock ? "Out of stock" : added ? "Added ✓" : "Add to cart"}
           </Button>
-          {sizeRequired && !selectedSize && (
+          {outOfStock ? (
+            <span className="text-xs text-red-500">Out of stock</span>
+          ) : sizeRequired && !selectedSize ? (
             <span className="text-xs text-muted-foreground">Select a size</span>
+          ) : null}
+          {stock !== null && stock > 0 && stock <= 5 && (
+            <span className="text-xs text-muted-foreground">Only {stock} left</span>
           )}
         </div>
 

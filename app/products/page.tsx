@@ -22,6 +22,7 @@ async function ProductList() {
     gender: p.gender,
     price: Number(p.price),
     sizes: p.sizes,
+    stock: p.stock,
     description: p.description,
     variants: p.variants.map((v) => ({
       color: v.color,

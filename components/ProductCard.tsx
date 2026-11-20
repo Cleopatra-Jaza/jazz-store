@@ -51,6 +51,9 @@ export default function ProductCard({ product }: ProductCardProps) {
             {product.variants.length} colors
           </span>
         </div>
+        {product.stock === 0 && (
+          <span className="mt-2 inline-block text-xs text-red-500">Out of stock</span>
+        )}
         <div className="flex gap-2 mt-3">
           {product.variants.map((variant, i) => (
             <button

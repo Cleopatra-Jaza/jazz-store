@@ -21,6 +21,7 @@ export async function getProductBySlug(slug: string): Promise<Product | null> {
     gender: p.gender,
     price: Number(p.price),
     sizes: p.sizes,
+    stock: p.stock,
     description: p.description,
     variants: p.variants.map((v) => ({
       color: v.color,
@@ -43,6 +44,7 @@ export async function getAllProducts(): Promise<Product[]> {
     gender: p.gender,
     price: Number(p.price),
     sizes: p.sizes,
+    stock: p.stock,
     description: p.description,
     variants: p.variants.map((v) => ({
       color: v.color,
