@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "crypto";
+import { connection } from "next/server";
 import { cookies, headers } from "next/headers";
 
 const COOKIE = "jazz-admin";
@@ -44,6 +45,7 @@ export async function clearAdminCookie(): Promise<void> {
 }
 
 export async function isAdmin(): Promise<boolean> {
+  await connection();
   const pw = getPassword();
   if (!pw) return false;
   const jar = await cookies();
