@@ -1,4 +1,5 @@
 import { Metadata } from "next";
+import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { isAdmin } from "@/lib/admin-auth";
 import { prisma } from "@/lib/prisma";
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
 
 const STATUSES = ["PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED"];
 
-export default async function AdminOrderDetailPage({
+async function OrderContent({
   params,
 }: {
   params: Promise<{ id: string }>;
@@ -90,5 +91,17 @@ export default async function AdminOrderDetailPage({
         </div>
       </div>
     </main>
+  );
+}
+
+export default function AdminOrderDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  return (
+    <Suspense fallback={<p className="text-muted-foreground">Loading order...</p>}>
+      <OrderContent params={params} />
+    </Suspense>
   );
 }
