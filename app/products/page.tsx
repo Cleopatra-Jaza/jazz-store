@@ -10,6 +10,7 @@ export const metadata: Metadata = {
 
 async function ProductList() {
   const rows = await prisma.product.findMany({
+    where: { active: true },
     include: { variants: true },
     orderBy: { id: "asc" },
   });

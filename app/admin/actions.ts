@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { OrderStatus } from "@prisma/client";
+import { OrderStatus, Gender } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
   isAdmin,
@@ -12,6 +12,9 @@ import {
   getClientIp,
 } from "@/lib/admin-auth";
 import { isLimited, recordFailure, clearLimit } from "@/lib/rate-limit";
+import { generateUniqueSlug } from "@/lib/products";
+import { isAllowedImageUrl } from "@/lib/image-allowlist";
+import { isAllowedSize } from "@/lib/sizes";
 
 export async function login(
   _prev: string | null,
@@ -46,7 +49,9 @@ export async function updateOrderStatus(formData: FormData): Promise<void> {
   const orderId = String(formData.get("orderId") ?? "").trim();
   const status = String(formData.get("status") ?? "").trim();
 
-  if (!orderId || !(status in OrderStatus)) return;
+  if (!orderId || !Object.values(OrderStatus).includes(status as OrderStatus)) {
+    return;
+  }
 
   const order = await prisma.order.findUnique({
     where: { id: orderId },
@@ -71,12 +76,13 @@ export async function updateOrderStatus(formData: FormData): Promise<void> {
           );
         }
         for (const [slug, qty] of totals) {
-          await tx.product
-            .update({
-              where: { slug },
-              data: { stock: { increment: qty } },
-            })
-            .catch(() => undefined);
+          const res = await tx.product.updateMany({
+            where: { slug },
+            data: { stock: { increment: qty } },
+          });
+          if (res.count === 0) {
+            console.error(`stock restore failed: product not found for slug ${slug}`);
+          }
         }
         await tx.order.update({
           where: { id: orderId },
@@ -85,9 +91,12 @@ export async function updateOrderStatus(formData: FormData): Promise<void> {
       }
     });
   } else {
-    await prisma.order.update({
-      where: { id: orderId },
-      data: { status: status as OrderStatus },
+    await prisma.$transaction(async (tx) => {
+      const updated = await tx.order.updateMany({
+        where: { id: orderId, status: { not: OrderStatus.CANCELLED } },
+        data: { status: status as OrderStatus },
+      });
+      if (updated.count !== 1) return;
     });
   }
 
@@ -110,4 +119,121 @@ export async function updateProductPrice(formData: FormData): Promise<void> {
   });
 
   revalidatePath("/", "layout");
+}
+
+export async function addProduct(formData: FormData): Promise<void> {
+  if (!(await isAdmin())) redirect("/admin/login");
+
+  const name = String(formData.get("name") ?? "").trim();
+  const category = String(formData.get("category") ?? "").trim();
+  const gender = String(formData.get("gender") ?? "").trim();
+  const price = Number(formData.get("price"));
+  const description = String(formData.get("description") ?? "").trim();
+  const stock = Number(formData.get("stock"));
+  const sizesRaw = formData.getAll("sizes").map((v) => String(v).trim());
+  const sizes = sizesRaw.filter(Boolean);
+  const color = String(formData.get("color") ?? "").trim();
+  const hex = String(formData.get("hex") ?? "").trim();
+  const image = String(formData.get("image") ?? "").trim();
+
+  if (!name || name.length > 120) return;
+  if (!category || category.length > 60) return;
+  if (!["men", "women", "unisex"].includes(gender)) return;
+  if (!Number.isFinite(price) || price <= 0 || price > 10_000_000) return;
+  if (!description || description.length > 2000) return;
+  if (!Number.isInteger(stock) || stock < 0 || stock > 1_000_000) return;
+  if (sizes.length === 0 || sizes.some((s) => !isAllowedSize(s))) return;
+  if (!color || color.length > 60) return;
+  if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return;
+  if (!isAllowedImageUrl(image)) return;
+
+  const slug = await generateUniqueSlug(name);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.product.create({
+      data: {
+        slug,
+        name,
+        category,
+        gender: gender as Gender,
+        price: Math.round(price * 100) / 100,
+        description,
+        sizes,
+        stock,
+        active: true,
+        variants: {
+          create: [
+            {
+              color,
+              hex,
+              image,
+            },
+          ],
+        },
+      },
+    });
+  });
+
+  revalidatePath("/", "layout");
+  revalidatePath("/admin");
+}
+
+export async function updateProduct(formData: FormData): Promise<void> {
+  if (!(await isAdmin())) redirect("/admin/login");
+
+  const slug = String(formData.get("slug") ?? "").trim();
+  const name = String(formData.get("name") ?? "").trim();
+  const category = String(formData.get("category") ?? "").trim();
+  const gender = String(formData.get("gender") ?? "").trim();
+  const description = String(formData.get("description") ?? "").trim();
+  const price = Number(formData.get("price"));
+  const stock = Number(formData.get("stock"));
+  const sizesRaw = formData.getAll("sizes").map((v) => String(v).trim());
+  const sizes = sizesRaw.filter(Boolean);
+
+  if (!slug) return;
+  if (!name || name.length > 120) return;
+  if (!category || category.length > 60) return;
+  if (!["men", "women", "unisex"].includes(gender)) return;
+  if (!description || description.length > 2000) return;
+  if (!Number.isFinite(price) || price <= 0 || price > 10_000_000) return;
+  // max 2 decimals
+  if (Math.round(price * 100) !== price * 100) return;
+  if (!Number.isInteger(stock) || stock < 0 || stock > 100000) return;
+  if (sizes.length === 0 || sizes.some((s) => !isAllowedSize(s))) return;
+
+  const existing = await prisma.product.findUnique({ where: { slug }, select: { id: true } });
+  if (!existing) return;
+
+  await prisma.product.update({
+    where: { slug },
+    data: {
+      name,
+      category,
+      gender: gender as Gender,
+      description,
+      price: Math.round(price * 100) / 100,
+      stock,
+      sizes,
+    },
+  });
+
+  revalidatePath("/", "layout");
+  revalidatePath("/admin");
+}
+
+export async function setProductActive(formData: FormData): Promise<void> {
+  if (!(await isAdmin())) redirect("/admin/login");
+
+  const slug = String(formData.get("slug") ?? "").trim();
+  const active = String(formData.get("active") ?? "") === "true";
+  if (!slug) return;
+
+  await prisma.product.update({
+    where: { slug },
+    data: { active },
+  });
+
+  revalidatePath("/", "layout");
+  revalidatePath("/admin");
 }

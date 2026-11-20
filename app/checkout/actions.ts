@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getClientIp } from "@/lib/admin-auth";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { Prisma } from "@prisma/client";
+import { isAllowedSize } from "@/lib/sizes";
 import { randomUUID } from "node:crypto";
 
 export interface CheckoutItemInput {
@@ -143,6 +144,9 @@ export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> 
     if (!slug || slug.length > SLUG_MAX || !color || color.length > SLUG_MAX || !size || size.length > SLUG_MAX) {
       return { ok: false, error: "Invalid item in your cart." };
     }
+    if (!isAllowedSize(size)) {
+      return { ok: false, error: "Invalid size in your cart." };
+    }
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10) {
       return { ok: false, error: "Invalid quantity in your cart." };
     }
@@ -153,7 +157,7 @@ export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> 
   let products;
   try {
     products = await prisma.product.findMany({
-      where: { slug: { in: slugs } },
+      where: { slug: { in: slugs }, active: true },
       include: { variants: true },
     });
   } catch (e) {
@@ -235,7 +239,7 @@ export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> 
         for (const [productId, qty] of totals) {
           const product = byId.get(productId)!;
           const res = await tx.product.updateMany({
-            where: { id: productId, stock: { gte: qty } },
+            where: { id: productId, stock: { gte: qty }, active: true },
             data: { stock: { decrement: qty } },
           });
           if (res.count !== 1) {
@@ -295,4 +299,48 @@ export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> 
   }
 
   return { ok: false, error: "Could not place your order. Please try again." };
+}
+
+export async function getUnavailableCartItemKeys(
+  items: unknown
+): Promise<string[]> {
+  if (!Array.isArray(items) || items.length === 0 || items.length > 50) {
+    return [];
+  }
+  const cleaned: { slug: string; color: string; size: string }[] = [];
+  for (const raw of items) {
+    if (!raw || typeof raw !== "object") return [];
+    const r = raw as Record<string, unknown>;
+    const slug = typeof r.slug === "string" ? r.slug.trim() : "";
+    const color = typeof r.color === "string" ? r.color.trim() : "";
+    const size = typeof r.size === "string" ? r.size.trim() : "";
+    if (!slug || slug.length > 100 || !color || color.length > 100 || !size || size.length > 100) {
+      return [];
+    }
+    cleaned.push({ slug, color, size });
+  }
+  const slugs = [...new Set(cleaned.map((i) => i.slug))];
+  if (slugs.length === 0) return [];
+  const products = await prisma.product.findMany({
+    where: { slug: { in: slugs }, active: true },
+    include: { variants: true },
+  });
+  const bySlug = new Map(products.map((p) => [p.slug, p]));
+  const unavailable = new Set<string>();
+  for (const item of cleaned) {
+    const key = `${item.slug}__${item.color}__${item.size}`;
+    const product = bySlug.get(item.slug);
+    if (!product) {
+      unavailable.add(key);
+      continue;
+    }
+    if (!product.variants.some((v) => v.color === item.color)) {
+      unavailable.add(key);
+      continue;
+    }
+    if (!product.sizes.includes(item.size)) {
+      unavailable.add(key);
+    }
+  }
+  return [...unavailable];
 }

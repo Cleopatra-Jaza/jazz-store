@@ -22,10 +22,12 @@ model Product {
   description String
   sizes       String[]
   stock       Int       @default(20)
+  active      Boolean   @default(true)
   variants    Variant[]
 
   @@index([category])
   @@index([gender])
+  @@index([active])
 }
 
 model Variant {
