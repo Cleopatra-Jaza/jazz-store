@@ -7,7 +7,7 @@ const row = (
     {words.map((word, i) => (
       <Fragment key={word + i}>
         <span className="text-muted-foreground">{word}</span>
-        <span className="text-accent mx-1.5">•</span>
+        <span className="text-muted-foreground mx-1.5">•</span>
       </Fragment>
     ))}
   </>

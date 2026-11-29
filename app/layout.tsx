@@ -25,7 +25,10 @@ const oswald = Oswald({
   display: "swap",
 });
 
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://jazz-store.vercel.app";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "Jazz | Motorsport Apparel",
     template: "%s | Jazz",
@@ -35,6 +38,13 @@ export const metadata: Metadata = {
   openGraph: {
     siteName: "Jazz",
     type: "website",
+    title: "Jazz | Motorsport Apparel",
+    description:
+      "Motorsport streetwear built for the track and the street. Premium apparel, fast island-wide delivery.",
+    url: SITE_URL,
+  },
+  twitter: {
+    card: "summary_large_image",
     title: "Jazz | Motorsport Apparel",
     description:
       "Motorsport streetwear built for the track and the street. Premium apparel, fast island-wide delivery.",

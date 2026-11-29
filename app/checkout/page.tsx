@@ -84,12 +84,18 @@ export default function CheckoutPage() {
         </h1>
         <div className="grid gap-10 lg:grid-cols-[1fr_380px]">
           <form onSubmit={handleSubmit} className="space-y-4">
-            <input name="customerName" required placeholder="Full name" className={inputClass} />
-            <input name="phone" type="tel" required placeholder="Phone number" className={inputClass} />
-            <input name="email" type="email" placeholder="Email (optional)" className={inputClass} />
-            <input name="address" required placeholder="Delivery address" className={inputClass} />
-            <input name="city" required placeholder="City" className={inputClass} />
-            <textarea name="notes" rows={3} placeholder="Notes (optional)" className={inputClass} />
+            <label htmlFor="customerName" className="sr-only">Full name</label>
+            <input id="customerName" name="customerName" required placeholder="Full name" aria-describedby={error ? "checkout-error" : undefined} className={inputClass} />
+            <label htmlFor="phone" className="sr-only">Phone number</label>
+            <input id="phone" name="phone" type="tel" required placeholder="Phone number" aria-describedby={error ? "checkout-error" : undefined} className={inputClass} />
+            <label htmlFor="email" className="sr-only">Email (optional)</label>
+            <input id="email" name="email" type="email" placeholder="Email (optional)" aria-describedby={error ? "checkout-error" : undefined} className={inputClass} />
+            <label htmlFor="address" className="sr-only">Delivery address</label>
+            <input id="address" name="address" required placeholder="Delivery address" aria-describedby={error ? "checkout-error" : undefined} className={inputClass} />
+            <label htmlFor="city" className="sr-only">City</label>
+            <input id="city" name="city" required placeholder="City" aria-describedby={error ? "checkout-error" : undefined} className={inputClass} />
+            <label htmlFor="notes" className="sr-only">Notes (optional)</label>
+            <textarea id="notes" name="notes" rows={3} placeholder="Notes (optional)" aria-describedby={error ? "checkout-error" : undefined} className={inputClass} />
             <input
               type="text"
               name="website"
@@ -99,7 +105,7 @@ export default function CheckoutPage() {
               aria-hidden="true"
             />
             {error && (
-              <p role="alert" className="text-sm text-red-500">
+              <p id="checkout-error" role="alert" aria-live="assertive" className="text-sm text-red-500">
                 {error}
               </p>
             )}

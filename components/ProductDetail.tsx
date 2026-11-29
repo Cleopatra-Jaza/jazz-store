@@ -106,7 +106,7 @@ export default function ProductDetail({ product }: ProductDetailProps) {
           {product.name}
         </h1>
         <div className="flex items-baseline gap-2">
-          <span className="text-accent font-medium text-xl">
+          <span className="text-rose-500 font-medium text-xl">
             {formatPrice(product.price)}
           </span>
           <span className="text-xs text-muted-foreground capitalize">
@@ -172,6 +172,7 @@ export default function ProductDetail({ product }: ProductDetailProps) {
             <button
               type="button"
               onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+              aria-label="Decrease quantity"
               className="w-9 h-9 rounded-full border border-border text-foreground hover:bg-surface"
             >
               -
@@ -180,6 +181,7 @@ export default function ProductDetail({ product }: ProductDetailProps) {
             <button
               type="button"
               onClick={() => setQuantity((q) => Math.min(stock ?? 10, q + 1))}
+              aria-label="Increase quantity"
               className="w-9 h-9 rounded-full border border-border text-foreground hover:bg-surface"
             >
               +

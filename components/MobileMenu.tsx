@@ -11,9 +11,11 @@ interface MobileMenuProps {
 
 export default function MobileMenu({ open, onClose }: MobileMenuProps) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
+    triggerRef.current = document.activeElement as HTMLElement | null;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
@@ -24,6 +26,7 @@ export default function MobileMenu({ open, onClose }: MobileMenuProps) {
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = original;
+      triggerRef.current?.focus();
     };
   }, [open, onClose]);
 

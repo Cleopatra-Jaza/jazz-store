@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import Image from "next/image";
 import { useCart } from "@/components/CartProvider";
 import { useToast } from "@/components/ToastProvider";
@@ -21,6 +21,8 @@ export default function CartDrawer() {
   } = useCart();
   const { showToast } = useToast();
   const [unavailable, setUnavailable] = useState<Set<string>>(new Set());
+  const panelRef = useRef<HTMLElement>(null);
+  const triggerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!isOpen || items.length === 0) return;
@@ -41,15 +43,18 @@ export default function CartDrawer() {
 
   useEffect(() => {
     if (!isOpen) return;
+    triggerRef.current = document.activeElement as HTMLElement | null;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") closeCart();
     };
     document.addEventListener("keydown", onKey);
     const original = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    panelRef.current?.focus();
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = original;
+      triggerRef.current?.focus();
     };
   }, [isOpen, closeCart]);
 
@@ -64,6 +69,8 @@ export default function CartDrawer() {
       />
 
       <aside
+        ref={panelRef as React.RefObject<HTMLElement>}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="Shopping cart"
@@ -145,6 +152,7 @@ export default function CartDrawer() {
                           onClick={() =>
                             updateQuantity(item.key, item.quantity - 1)
                           }
+                          aria-label="Decrease quantity"
                           className="flex h-7 w-7 items-center justify-center rounded-full border border-border text-foreground hover:bg-surface"
                         >
                           -
@@ -157,12 +165,13 @@ export default function CartDrawer() {
                           onClick={() =>
                             updateQuantity(item.key, item.quantity + 1)
                           }
+                          aria-label="Increase quantity"
                           className="flex h-7 w-7 items-center justify-center rounded-full border border-border text-foreground hover:bg-surface"
                         >
                           +
                         </button>
                       </div>
-                      <span className="text-sm font-medium text-accent">
+                      <span className="text-sm font-medium text-rose-500">
                         {formatPrice(item.price * item.quantity)}
                       </span>
                     </div>

@@ -1,10 +1,16 @@
 import type { MetadataRoute } from "next";
 import { getAllSlugs } from "@/lib/products";
 
-const BASE_URL = "https://jazz.example.com";
+const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://jazz-store.vercel.app";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const slugs = await getAllSlugs();
+  let slugs: string[] = [];
+  try {
+    slugs = await getAllSlugs();
+  } catch {
+    slugs = [];
+  }
+
   const entries: MetadataRoute.Sitemap = [
     {
       url: BASE_URL,

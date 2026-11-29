@@ -1,13 +1,20 @@
 import { prisma } from "@/lib/prisma";
+import { products as seedProducts } from "@/data/products";
 import type { Product } from "@/data/products";
 import { slugify } from "@/lib/slug";
 
 export async function getAllSlugs(): Promise<string[]> {
-  const rows = await prisma.product.findMany({
-    where: { active: true },
-    select: { slug: true },
-  });
-  return rows.map((r) => r.slug);
+  try {
+    const rows = await prisma.product.findMany({
+      where: { active: true },
+      select: { slug: true },
+    });
+    const slugs = rows.map((r) => r.slug);
+    if (slugs.length > 0) return slugs;
+  } catch {
+    // DB unreachable at build time; fall back to seed data.
+  }
+  return seedProducts.map((p) => p.slug);
 }
 
 export async function getProductBySlug(slug: string): Promise<Product | null> {

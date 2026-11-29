@@ -43,7 +43,7 @@ export default function ProductCard({ product }: ProductCardProps) {
           <h3 className="text-lg font-semibold text-foreground">{product.name}</h3>
         </Link>
         <div className="flex items-baseline gap-1 mt-1">
-          <span className="text-accent font-medium">{formatPrice(product.price)}</span>
+          <span className="text-rose-500 font-medium">{formatPrice(product.price)}</span>
           <span className="text-xs text-muted-foreground capitalize ml-1">
             {selectedVariant.color}
           </span>

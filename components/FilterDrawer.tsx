@@ -11,18 +11,22 @@ interface FilterDrawerProps {
 
 export default function FilterDrawer({ open, onClose, children, footer }: FilterDrawerProps) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
+    triggerRef.current = document.activeElement as HTMLElement | null;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     document.addEventListener("keydown", onKey);
     const original = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    panelRef.current?.focus();
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = original;
+      triggerRef.current?.focus();
     };
   }, [open, onClose]);
 
@@ -37,6 +41,7 @@ export default function FilterDrawer({ open, onClose, children, footer }: Filter
       />
       <div
         ref={panelRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="Filters"

@@ -4,9 +4,15 @@ import type { Product } from "@/data/products";
 import ProductGrid from "@/components/ProductGrid";
 import { prisma } from "@/lib/prisma";
 
-export const metadata: Metadata = {
-  title: "Shop | Jazz",
-};
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://jazz-store.vercel.app";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: "Shop | Jazz",
+    description: "Browse motorsport streetwear — tees, caps and accessories.",
+    alternates: { canonical: `${SITE_URL}/products` },
+  };
+}
 
 async function ProductList() {
   const rows = await prisma.product.findMany({
