@@ -1,8 +1,13 @@
+import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { prisma } from "@/lib/prisma";
 import { formatPrice } from "@/data/products";
 import Button from "@/components/ui/Button";
+
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+};
 
 async function OrderContent({ token }: { token: string }) {
   const order = await prisma.order.findUnique({

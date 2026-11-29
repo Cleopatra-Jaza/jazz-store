@@ -10,15 +10,33 @@ export async function generateStaticParams() {
   return slugs.map((slug) => ({ slug }));
 }
 
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://jazz-store.vercel.app";
+
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const product = await getProductBySlug(slug);
+  let product = null;
+  try {
+    product = await getProductBySlug(slug);
+  } catch {
+    product = null;
+  }
+  if (!product) {
+    return { title: "Product | Jazz" };
+  }
+  const image = product.variants[0]?.image;
   return {
-    title: product ? `${product.name} | Jazz` : "Product | Jazz",
+    title: `${product.name} | Jazz`,
+    description: product.description,
+    alternates: { canonical: `${SITE_URL}/products/${slug}` },
+    openGraph: {
+      title: `${product.name} | Jazz`,
+      description: product.description,
+      images: image ? [{ url: image }] : undefined,
+    },
   };
 }
 
@@ -31,7 +49,35 @@ async function ProductContent({
   const product = await getProductBySlug(slug);
   if (!product) notFound();
 
-  return <ProductDetail product={product} />;
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    image: product.variants.map((v) => v.image),
+    description: product.description,
+    sku: product.slug,
+    offers: {
+      "@type": "Offer",
+      priceCurrency: "LKR",
+      price: product.price,
+      availability:
+        (product.stock ?? 0) > 0
+          ? "https://schema.org/InStock"
+          : "https://schema.org/OutOfStock",
+    },
+  };
+
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
+        }}
+      />
+      <ProductDetail product={product} />
+    </>
+  );
 }
 
 export default function ProductPage({
