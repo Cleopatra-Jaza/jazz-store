@@ -9,7 +9,9 @@ export default function NavbarShell() {
 
   return (
     <>
-      <Navbar menuOpen={menuOpen} onMenuToggle={() => setMenuOpen((v) => !v)} />
+      <header>
+        <Navbar menuOpen={menuOpen} onMenuToggle={() => setMenuOpen((v) => !v)} />
+      </header>
       <MobileMenu open={menuOpen} onClose={() => setMenuOpen(false)} />
     </>
   );
