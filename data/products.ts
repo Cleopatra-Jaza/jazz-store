@@ -12,6 +12,7 @@ export interface Product {
   gender: "men" | "women" | "unisex";
   price: number;
   sizes: string[];
+  stock?: number;
   description: string;
   variants: Variant[];
 }

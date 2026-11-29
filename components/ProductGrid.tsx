@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import ProductCard from "@/components/ProductCard";
 import Button from "@/components/ui/Button";
 import FilterDrawer from "@/components/FilterDrawer";
@@ -27,6 +27,8 @@ export default function ProductGrid({ products: allProducts }: ProductGridProps)
   const debouncedSearch = useDebouncedValue(search, 200);
   const [sort, setSort] = useState<string>("featured");
   const [pricePreset, setPricePreset] = useState<PricePreset>(null);
+  const [size, setSize] = useState<string>("All");
+  const [color, setColor] = useState<string>("All");
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
@@ -41,12 +43,32 @@ export default function ProductGrid({ products: allProducts }: ProductGridProps)
     [allProducts]
   );
 
-  const getPriceKey = (p: (typeof allProducts)[number]) => p.price;
+  const sizes = useMemo(
+    () => ["All", ...Array.from(new Set(allProducts.flatMap((p) => p.sizes)))],
+    [allProducts]
+  );
+
+  const colorOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const p of allProducts) {
+      for (const v of p.variants) {
+        if (!map.has(v.color)) map.set(v.color, v.hex);
+      }
+    }
+    return [
+      { color: "All", hex: null as string | null },
+      ...Array.from(map, ([color, hex]) => ({ color, hex })),
+    ];
+  }, [allProducts]);
+
+  const getPriceKey = useCallback((p: (typeof allProducts)[number]) => p.price, []);
 
   const filtered = useMemo(() => {
     let list = allProducts.filter((p) => {
       const matchesCategory = category === "All" || p.category === category;
       const matchesGender = gender === "All" || p.gender === gender;
+      const matchesSize = size === "All" || p.sizes.includes(size);
+      const matchesColor = color === "All" || p.variants.some((v) => v.color === color);
       const query = debouncedSearch.toLowerCase();
       const matchesSearch =
         !query ||
@@ -56,7 +78,7 @@ export default function ProductGrid({ products: allProducts }: ProductGridProps)
       const matchesPrice = pricePreset
         ? pricePresets.find((pr) => pr.id === pricePreset)?.test(price) ?? true
         : true;
-      return matchesCategory && matchesGender && matchesSearch && matchesPrice;
+      return matchesCategory && matchesGender && matchesSize && matchesColor && matchesSearch && matchesPrice;
     });
 
     if (sort === "price-asc") {
@@ -68,11 +90,13 @@ export default function ProductGrid({ products: allProducts }: ProductGridProps)
     }
 
     return list;
-  }, [allProducts, category, gender, debouncedSearch, pricePreset, sort]);
+  }, [allProducts, category, gender, size, color, debouncedSearch, pricePreset, sort, getPriceKey]);
 
   const activeCount =
     (category !== "All" ? 1 : 0) +
     (gender !== "All" ? 1 : 0) +
+    (size !== "All" ? 1 : 0) +
+    (color !== "All" ? 1 : 0) +
     (search.trim() ? 1 : 0) +
     (pricePreset ? 1 : 0) +
     (sort !== "featured" ? 1 : 0);
@@ -82,6 +106,8 @@ export default function ProductGrid({ products: allProducts }: ProductGridProps)
   const clearAll = () => {
     setCategory("All");
     setGender("All");
+    setSize("All");
+    setColor("All");
     setSearch("");
     setPricePreset(null);
     setSort("featured");
@@ -192,6 +218,30 @@ export default function ProductGrid({ products: allProducts }: ProductGridProps)
                 className={pill(pricePreset === pr.id)}
               >
                 {pr.label}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {sizes.map((s) => (
+              <button key={s} onClick={() => setSize(s)} className={pill(size === s)}>
+                {s}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {colorOptions.map((c) => (
+              <button
+                key={c.color}
+                onClick={() => setColor(c.color)}
+                className={pill(color === c.color)}
+              >
+                {c.hex && (
+                  <span
+                    className="inline-block h-3 w-3 rounded-full border border-border mr-1.5 align-middle"
+                    style={{ backgroundColor: c.hex }}
+                  />
+                )}
+                {c.color === "All" ? "All" : c.color}
               </button>
             ))}
           </div>
@@ -314,6 +364,40 @@ export default function ProductGrid({ products: allProducts }: ProductGridProps)
                   className={pill(pricePreset === pr.id)}
                 >
                   {pr.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <h3 className="text-sm font-semibold text-foreground mb-2">Size</h3>
+            <div className="flex flex-wrap gap-2">
+              {sizes.map((s) => (
+                <button
+                  key={s}
+                  onClick={() => setSize(s)}
+                  className={pill(size === s)}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <h3 className="text-sm font-semibold text-foreground mb-2">Color</h3>
+            <div className="flex flex-wrap gap-2">
+              {colorOptions.map((c) => (
+                <button
+                  key={c.color}
+                  onClick={() => setColor(c.color)}
+                  className={pill(color === c.color)}
+                >
+                  {c.hex && (
+                    <span
+                      className="inline-block h-3 w-3 rounded-full border border-border mr-1.5 align-middle"
+                      style={{ backgroundColor: c.hex }}
+                    />
+                  )}
+                  {c.color}
                 </button>
               ))}
             </div>

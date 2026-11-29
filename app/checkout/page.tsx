@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCart } from "@/components/CartProvider";
 import { formatPrice } from "@/data/products";
 import { placeOrder } from "./actions";
@@ -11,12 +12,13 @@ const inputClass =
 
 export default function CheckoutPage() {
   const { items, subtotal, clearCart } = useCart();
+  const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [orderId, setOrderId] = useState<string | null>(null);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setMounted(true);
   }, []);
 
@@ -34,6 +36,7 @@ export default function CheckoutPage() {
       address: String(form.get("address") ?? ""),
       city: String(form.get("city") ?? ""),
       notes: String(form.get("notes") ?? ""),
+      website: String(form.get("website") ?? ""),
       items: items.map((i) => ({
         slug: i.slug,
         color: i.color,
@@ -44,8 +47,8 @@ export default function CheckoutPage() {
 
     setPending(false);
     if (result.ok) {
-      setOrderId(result.orderId);
       clearCart();
+      router.push(`/order/${result.publicToken}`);
     } else {
       setError(result.error);
     }
@@ -53,30 +56,6 @@ export default function CheckoutPage() {
 
   if (!mounted) {
     return <main className="min-h-[85vh] pt-10 pb-20 px-6 lg:px-12" />;
-  }
-
-  if (orderId) {
-    return (
-      <main className="min-h-[85vh] pt-10 pb-20 px-6 lg:px-12">
-        <div className="max-w-xl mx-auto text-center">
-          <h1 className="text-3xl font-bold text-foreground mb-3 font-display">
-            Order placed
-          </h1>
-          <p className="text-muted-foreground mb-2">
-            Thank you! We will contact you shortly to confirm your order.
-          </p>
-          <p className="text-sm text-muted-foreground mb-8">
-            Order reference: {orderId.slice(-8).toUpperCase()}
-          </p>
-          <Link
-            href="/products"
-            className="inline-flex items-center justify-center rounded-full bg-accent px-6 py-3 text-lg font-medium text-white hover:bg-accent-hover transition-colors"
-          >
-            Continue shopping
-          </Link>
-        </div>
-      </main>
-    );
   }
 
   if (items.length === 0) {
@@ -111,6 +90,14 @@ export default function CheckoutPage() {
             <input name="address" required placeholder="Delivery address" className={inputClass} />
             <input name="city" required placeholder="City" className={inputClass} />
             <textarea name="notes" rows={3} placeholder="Notes (optional)" className={inputClass} />
+            <input
+              type="text"
+              name="website"
+              tabIndex={-1}
+              autoComplete="off"
+              className="hidden"
+              aria-hidden="true"
+            />
             {error && (
               <p role="alert" className="text-sm text-red-500">
                 {error}

@@ -1,0 +1,107 @@
+import { Metadata } from "next";
+import { Suspense } from "react";
+import { notFound, redirect } from "next/navigation";
+import { isAdmin } from "@/lib/admin-auth";
+import { prisma } from "@/lib/prisma";
+import { formatPrice } from "@/data/products";
+import { updateOrderStatus } from "@/app/admin/actions";
+
+export const metadata: Metadata = {
+  title: "Order | Admin",
+  robots: { index: false, follow: false },
+};
+
+const STATUSES = ["PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED"];
+
+async function OrderContent({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  if (!(await isAdmin())) redirect("/admin/login");
+  const { id } = await params;
+  const order = await prisma.order.findUnique({
+    where: { id },
+    include: { items: true },
+  });
+  if (!order) notFound();
+
+  return (
+    <main className="min-h-[85vh] pt-10 pb-20 px-6 lg:px-12">
+      <div className="max-w-3xl mx-auto">
+        <h1 className="text-3xl font-bold text-foreground font-display mb-6">
+          Order #{order.id.slice(-8).toUpperCase()}
+        </h1>
+        <p className="text-sm text-muted-foreground mb-6">
+          {order.createdAt.toLocaleString("en-GB", { timeZone: "Asia/Colombo" })}
+        </p>
+
+        <div className="rounded-2xl border border-border bg-surface p-5 mb-6">
+          <p className="text-foreground font-medium">{order.customerName}</p>
+          <p className="text-sm text-muted-foreground">
+            {order.phone}
+            {order.email ? ` · ${order.email}` : ""}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {order.address}, {order.city}
+          </p>
+          {order.notes && (
+            <p className="text-sm text-muted-foreground">Notes: {order.notes}</p>
+          )}
+        </div>
+
+        <form action={updateOrderStatus} className="mb-6 flex flex-wrap gap-2">
+          <input type="hidden" name="orderId" value={order.id} />
+          {STATUSES.map((s) => (
+            <button
+              key={s}
+              type="submit"
+              name="status"
+              value={s}
+              className={`rounded-full border px-3 py-1 text-xs transition-colors ${
+                order.status === s
+                  ? "border-accent bg-accent text-white"
+                  : "border-border text-foreground hover:bg-surface"
+              }`}
+            >
+              {s}
+            </button>
+          ))}
+        </form>
+
+        <ul className="space-y-2 mb-6">
+          {order.items.map((item) => (
+            <li
+              key={item.id}
+              className="flex justify-between gap-3 rounded-2xl border border-border bg-surface p-4 text-sm"
+            >
+              <span className="text-foreground">
+                {item.name} ({item.color} / {item.size}) x {item.quantity}
+              </span>
+              <span className="text-foreground">
+                {formatPrice(Number(item.unitPrice) * item.quantity)}
+              </span>
+            </li>
+          ))}
+        </ul>
+
+        <div className="flex justify-between border-t border-border pt-3 font-semibold text-foreground">
+          <span>Total</span>
+          <span>{formatPrice(Number(order.subtotal))}</span>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+export default function AdminOrderDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  return (
+    <Suspense fallback={<p className="text-muted-foreground">Loading order...</p>}>
+      <OrderContent params={params} />
+    </Suspense>
+  );
+}

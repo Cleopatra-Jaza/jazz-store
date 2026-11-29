@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect } from "react";
-import Link from "next/link";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import { useCart } from "@/components/CartProvider";
 import { useToast } from "@/components/ToastProvider";
 import Button from "@/components/ui/Button";
 import { formatPrice } from "@/data/products";
+import { getUnavailableCartItemKeys } from "@/app/checkout/actions";
 
 export default function CartDrawer() {
   const {
@@ -20,6 +20,24 @@ export default function CartDrawer() {
     closeCart,
   } = useCart();
   const { showToast } = useToast();
+  const [unavailable, setUnavailable] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!isOpen || items.length === 0) return;
+    let cancelled = false;
+    getUnavailableCartItemKeys(
+      items.map((i) => ({ slug: i.slug, color: i.color, size: i.size }))
+    )
+      .then((keys) => {
+        if (!cancelled) setUnavailable(new Set(keys));
+      })
+      .catch(() => {
+        if (!cancelled) setUnavailable(new Set());
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, items]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -99,21 +117,26 @@ export default function CartDrawer() {
                   </div>
                   <div className="flex flex-1 flex-col gap-2">
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex flex-col">
-                        <span className="text-sm font-medium text-foreground">
-                          {item.name}
+                    <div className="flex flex-col">
+                      <span className="text-sm font-medium text-foreground">
+                        {item.name}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {item.color} / {item.size}
+                      </span>
+                      {unavailable.has(item.key) && (
+                        <span className="text-xs text-red-500">
+                          No longer available
                         </span>
-                        <span className="text-xs text-muted-foreground">
-                          {item.color} / {item.size}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => removeItem(item.key)}
-                        className="text-xs text-muted-foreground hover:text-foreground"
-                      >
-                        Remove
-                      </button>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => removeItem(item.key)}
+                      className="text-xs text-muted-foreground hover:text-foreground"
+                    >
+                      {unavailable.has(item.key) ? "Remove unavailable item" : "Remove"}
+                    </button>
                     </div>
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">

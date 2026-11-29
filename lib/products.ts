@@ -1,8 +1,12 @@
 import { prisma } from "@/lib/prisma";
 import type { Product } from "@/data/products";
+import { slugify } from "@/lib/slug";
 
 export async function getAllSlugs(): Promise<string[]> {
-  const rows = await prisma.product.findMany({ select: { slug: true } });
+  const rows = await prisma.product.findMany({
+    where: { active: true },
+    select: { slug: true },
+  });
   return rows.map((r) => r.slug);
 }
 
@@ -11,7 +15,7 @@ export async function getProductBySlug(slug: string): Promise<Product | null> {
     where: { slug },
     include: { variants: true },
   });
-  if (!p) return null;
+  if (!p || !p.active) return null;
 
   return {
     id: p.id,
@@ -21,6 +25,7 @@ export async function getProductBySlug(slug: string): Promise<Product | null> {
     gender: p.gender,
     price: Number(p.price),
     sizes: p.sizes,
+    stock: p.stock,
     description: p.description,
     variants: p.variants.map((v) => ({
       color: v.color,
@@ -29,8 +34,10 @@ export async function getProductBySlug(slug: string): Promise<Product | null> {
     })),
   };
 }
+
 export async function getAllProducts(): Promise<Product[]> {
   const rows = await prisma.product.findMany({
+    where: { active: true },
     include: { variants: true },
     orderBy: { id: "asc" },
   });
@@ -43,6 +50,7 @@ export async function getAllProducts(): Promise<Product[]> {
     gender: p.gender,
     price: Number(p.price),
     sizes: p.sizes,
+    stock: p.stock,
     description: p.description,
     variants: p.variants.map((v) => ({
       color: v.color,
@@ -50,4 +58,15 @@ export async function getAllProducts(): Promise<Product[]> {
       image: v.image,
     })),
   }));
+}
+
+export async function generateUniqueSlug(name: string): Promise<string> {
+  const base = slugify(name) || "product";
+  let slug = base;
+  let i = 2;
+  while (await prisma.product.findUnique({ where: { slug }, select: { id: true } })) {
+    slug = `${base}-${i}`;
+    i += 1;
+  }
+  return slug;
 }
