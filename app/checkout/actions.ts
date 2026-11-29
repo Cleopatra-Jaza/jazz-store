@@ -5,6 +5,7 @@ import { getClientIp } from "@/lib/admin-auth";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { Prisma } from "@prisma/client";
 import { isAllowedSize } from "@/lib/sizes";
+import { normalizePhone } from "@/lib/phone";
 import { randomUUID } from "node:crypto";
 
 export interface CheckoutItemInput {
@@ -63,14 +64,6 @@ function generateOrderNumber(): string {
     code += alphabet[Math.floor(Math.random() * alphabet.length)];
   }
   return code;
-}
-
-function normalizePhone(input: string): string | null {
-  const digits = input.replace(/\D/g, "");
-  if (/^947\d{8}$/.test(digits)) return "0" + digits.slice(2);
-  if (/^07\d{8}$/.test(digits)) return digits;
-  if (/^7\d{8}$/.test(digits)) return "0" + digits;
-  return null;
 }
 
 function dedupeKey(

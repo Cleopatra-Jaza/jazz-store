@@ -10,7 +10,7 @@ function getPassword(): string | null {
   return pw && pw.length >= 8 ? pw : null;
 }
 
-function sign(expiresAt: number, pw: string): string {
+export function sign(expiresAt: number, pw: string): string {
   return createHmac("sha256", pw)
     .update(`jazz-admin-session:${expiresAt}`)
     .digest("hex");
