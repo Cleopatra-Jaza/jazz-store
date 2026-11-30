@@ -1,5 +1,6 @@
 import { Metadata } from "next";
 import { Suspense } from "react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { isAdmin } from "@/lib/admin-auth";
 import { prisma } from "@/lib/prisma";
@@ -192,9 +193,9 @@ async function AdminContent({ searchParams }: { searchParams: Promise<{ q?: stri
           View activity log
         </a>
         {" · "}
-        <a href="/admin/orders/export" className="text-accent hover:underline">
+        <Link href="/admin/orders/export" className="text-accent hover:underline">
           Export CSV
-        </a>
+        </Link>
       </p>
       <details className="mb-8 rounded-2xl border border-border bg-surface p-4">
         <summary className="cursor-pointer font-medium text-foreground">

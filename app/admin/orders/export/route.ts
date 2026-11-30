@@ -3,8 +3,7 @@ import { isAdmin } from "@/lib/admin-auth";
 import { prisma } from "@/lib/prisma";
 import { writeAuditLog } from "@/lib/audit";
 import { toCsvField } from "@/lib/csv";
-
-export const dynamic = "force-dynamic";
+import { OrderStatus } from "@prisma/client";
 
 export async function GET(request: NextRequest) {
   if (!(await isAdmin())) {
@@ -12,7 +11,7 @@ export async function GET(request: NextRequest) {
   }
 
   const status = request.nextUrl.searchParams.get("status")?.trim() || undefined;
-  const where = status ? { status: status as any } : {};
+  const where = status ? { status: status as OrderStatus } : {};
 
   const orders = await prisma.order.findMany({
     where,

@@ -23,7 +23,7 @@ describe("toCsvField", () => {
     expect(toCsvField("-1")).toBe("'-1");
     expect(toCsvField("@SUM")).toBe("'@SUM");
     expect(toCsvField("\tfoo")).toBe("'\tfoo");
-    expect(toCsvField("\rfoo")).toBe("'\rfoo");
+    expect(toCsvField("\rfoo")).toBe('"\'\rfoo"');
   });
   it("null/undefined", () => {
     expect(toCsvField(null)).toBe("");

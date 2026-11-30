@@ -63,6 +63,17 @@ async function OrderContent({
         </div>
 
 
+        <p className="mb-6 text-sm">
+          <a
+            href={`/admin/orders/${order.id}/slip`}
+            className="text-accent hover:underline"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Print slip
+          </a>
+        </p>
+
         <AdminNoteForm orderId={order.id} initialNote={order.adminNote ?? null} />
 
         <section className="mb-6 rounded-2xl border border-border bg-surface p-5">
