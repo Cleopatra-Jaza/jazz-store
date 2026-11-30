@@ -67,6 +67,11 @@ async function OrderContent({
 
         <section className="mb-6 rounded-2xl border border-border bg-surface p-5">
           <h2 className="text-lg font-semibold text-foreground mb-3">Refunds</h2>
+          {order.promoCode && (
+            <p className="text-sm text-muted-foreground mb-2">
+              Promo: {order.promoCode} · Discount: {formatPrice(Number(order.discountTotal))}
+            </p>
+          )}
           <p className="text-sm text-muted-foreground mb-2">
             Refunded total: {formatPrice(Number(order.refundedTotal))} · Refundable:{" "}
             {formatPrice(remaining / 100)}

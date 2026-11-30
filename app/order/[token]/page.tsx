@@ -18,7 +18,8 @@ async function OrderContent({ token }: { token: string }) {
       orderNumber: true,
       status: true,
       subtotal: true,
-      customerName: true,
+      discountTotal: true,
+      promoCode: true,
       phone: true,
       address: true,
       city: true,
@@ -73,8 +74,13 @@ async function OrderContent({ token }: { token: string }) {
         </ul>
         <div className="flex justify-between border-t border-border pt-3 font-semibold text-foreground">
           <span>Total</span>
-          <span>{formatPrice(Number(order.subtotal))}</span>
+          <span>{formatPrice(Number(order.subtotal) - Number(order.discountTotal ?? 0))}</span>
         </div>
+        {Number(order.discountTotal ?? 0) > 0 && (
+          <p className="mt-1 text-xs text-muted-foreground">
+            Promo: {order.promoCode} · Discount {formatPrice(Number(order.discountTotal))}
+          </p>
+        )}
         <p className="mt-3 text-xs text-muted-foreground">
           Payment: Cash on Delivery
         </p>
