@@ -13,7 +13,14 @@ Live demo: https://jazz-store.vercel.app
 - Size and colour filtering on the shop page.
 - Checkout with server-side validation, honeypot, and cash-on-delivery order creation.
 - Order confirmation page reached via a random public token (no login required).
-- Admin: order search, status filter, pagination; order detail; status updates; product add, edit, archive/restore; price and stock editing.
+- Customer self-cancel while an order is still PENDING, with stock restored once.
+- "Complete the Look" related products on product pages.
+- Transactional emails (order confirmation and shipped, with tracking) via Brevo.
+- Admin: order search, status filter, pagination; order detail; status updates with a server-validated flow; product add, edit, archive/restore; price and stock editing.
+- Admin dashboard: orders today / last 7 / last 30 days (Asia/Colombo), delivered revenue minus refunds, expected revenue, pending count, low stock, top products.
+- Internal admin notes and an audit log with an `/admin/activity` page.
+- Refund records (COD: record only, atomic, optional one-time restock) with a refundable balance.
+- Courier and tracking number on shipping, shown on the public order page.
 
 ## Tech stack
 
@@ -23,7 +30,8 @@ Live demo: https://jazz-store.vercel.app
 | UI | React 19.3.0, Tailwind CSS 4 |
 | Language | TypeScript 5 |
 | Database | PostgreSQL via Supabase, Prisma 7.10.1 (`@prisma/adapter-pg`) |
-| Validation/security | Zod-free hand-rolled validation, `crypto` HMAC cookies, in-memory rate limiter |
+| Email | Brevo REST API via `fetch` (no SDK) |
+| Validation/security | Hand-rolled server-side validation, `crypto` HMAC cookies, in-memory rate limiter |
 | Testing | Vitest 5.1.2 |
 | CI | GitHub Actions (`.github/workflows/ci.yml`) |
 
@@ -41,6 +49,7 @@ flowchart LR
   Next -->|Prisma + adapter-pg| DB[(Supabase Postgres)]
   Next -->|static assets| CDN[Vercel]
   Admin[Admin browser] -->|signed cookie| Next
+  Next -->|Brevo REST API| Email[Email provider]
 ```
 
 ### Checkout flow
@@ -60,16 +69,35 @@ sequenceDiagram
   S-->>U: redirect /order/{publicToken}
 ```
 
+### Order status flow
+
+```mermaid
+stateDiagram-v2
+  [*] --> PENDING
+  PENDING --> CONFIRMED
+  PENDING --> CANCELLED
+  CONFIRMED --> SHIPPED
+  CONFIRMED --> CANCELLED
+  SHIPPED --> DELIVERED
+  DELIVERED --> [*]
+  CANCELLED --> [*]
+```
+
 ## Key design decisions and trade-offs
 
 - **Transactional checkout with atomic stock decrement.** Stock is decremented with `updateMany({ where: { stock: { gte: qty } } })` inside a `prisma.$transaction`. Why: prevents overselling under concurrent checkouts. Downside: a failed insert after a successful decrement rolls back the whole transaction, but the friendly pre-check is advisory only.
 - **`stockDeducted` guard on cancellation.** Cancelling an order restores stock only when `stockDeducted` is true, then flips it to false. Why: makes cancellation idempotent and safe to retry. Downside: requires the flag to stay in sync with actual stock changes.
 - **Random order numbers (`JZ-XXXXXX`) and a random `publicToken` (UUID).** Why: avoids exposing sequential order ids and lets customers view their order without an account. Downside: tokens are unguessable but not revocable; anyone with the link can view the order.
-- **Shared admin password with a signed cookie.** `ADMIN_PASSWORD` is compared in constant time; the session cookie is an `expiresAt.signature` HMAC-SHA256 token with a 2-hour max age. Why: simple, no user table. Downside: no per-user accounts, audit trail, or role separation; rotating the password invalidates all sessions.
+- **Shared admin password with a signed cookie.** `ADMIN_PASSWORD` is compared in constant time; the session cookie is an `expiresAt.signature` HMAC-SHA256 token with a 2-hour max age. Why: simple, no user table. Downside: no per-user accounts, audit trail at the user level, or role separation; rotating the password invalidates all sessions.
 - **In-memory rate limiter.** Per-instance `Map` with a sliding window. Why: zero infrastructure. Downside: limits are advisory on serverless (per instance, reset on cold start); not shared across instances.
 - **Build-time database fallback to seed data.** `generateStaticParams` and the sitemap catch DB errors and fall back to `data/products.ts` slugs / static pages. Why: builds succeed in CI with an unreachable database. Downside: production builds may ship stale slugs if the DB is down at build time.
 - **Additive-only migrations.** Schema changes are applied as new migrations; no destructive resets in production. Why: safer deploys. Downside: manual cleanup of obsolete columns/tables is required.
 - **Image host allowlist.** `ALLOWED_IMAGE_HOSTS` is empty by default; only relative `/public` paths pass without configuration. Why: prevents arbitrary external image URLs / SSRF-style abuse. Downside: external product images require explicit allowlisting.
+- **Refund compare-and-set on `refundedTotal`.** The refund action uses a conditional `updateMany` (where `refundedTotal` equals the value read) plus DB CHECK constraints (`amount > 0`, `refundedTotal >= 0`, `refundedTotal <= subtotal`). Why: atomic guard against concurrent refunds. Downside: a rejected transaction returns a friendly error and the user must retry.
+- **All rejections before the first write.** Validation and restock checks happen before `updateMany`; after the first write only the count guard can abort, and everything else throws to roll back. Why: prevents partial writes. Downside: slightly more code in the transaction.
+- **Customer self-cancel uses generic errors and a rate limit.** The public cancel action returns the same message for missing/invalid/not-cancellable orders and is rate-limited per IP. Why: avoids leaking order existence or status. Downside: less helpful error messages for legitimate users.
+- **Emails sent with `after()` post-commit.** Confirmation and shipped emails run after the response via `next/server` `after()` and never block checkout or admin actions; failures are logged (order number only) and swallowed. Subjects are fixed strings plus the order number; all dynamic content is HTML-escaped. Why: keeps checkout fast and resilient. Downside: email delivery is best-effort and not retried.
+- **Audit log stores no PII.** Details are short strings such as `JZ-ABC123 PENDING->CONFIRMED`; phone, address, email, name, notes and refund reasons are never stored. Why: limits exposure. Downside: less forensic detail.
 
 ## Security notes
 
@@ -82,24 +110,36 @@ Implemented:
 - Honeypot field on checkout.
 - `noindex` robots metadata for `/admin/*`, `/checkout`, `/order/[token]`; `robots.txt` disallows `/admin` and `/order`.
 - Admin and checkout routes require `isAdmin()` / are excluded from indexing.
+- Public order page selects only the fields it renders (no `adminNote`, `refundedTotal` or refunds).
+- Customer self-cancel rate-limited per IP with generic errors.
+- Audit log contains no PII.
 
 Known limitations:
-- Single shared admin password; no roles, audit log, or 2FA.
+- Single shared admin password; no roles, audit trail at the user level, or 2FA.
 - Rate limiter is per-instance and resets on cold start.
 - No CSRF token beyond `SameSite` cookie attribute.
 - Public order tokens are bearer links; there is no expiry or revocation.
 - No file upload; images are URL/path strings validated against an allowlist.
+- Emails are best-effort with no retry queue.
 
 ## Testing and CI
 
-46 unit tests (Vitest) cover:
+152 unit tests (Vitest) across 15 files cover:
 - `formatPrice` (LKR formatting).
 - `normalizePhone` (Sri Lankan mobile formats and invalid inputs).
 - Rate limiter (allow up to limit, block after, window reset, clear).
 - Admin auth `sign`/`passwordMatches`/`isAdmin` (valid, tampered, expired, malformed, missing password) with mocked cookies.
 - `slugify`, `isAllowedSize`, `isAllowedImageUrl`.
+- Order status transitions (all 25 from/to pairs, unknown input, prototype-key safety).
+- Colombo date range helpers (midnight boundaries).
+- Refund amount parsing and remaining balance.
+- Tracking validation and boundaries.
+- Customer cancel rule and token validation.
+- Related products selection (fallback group, ordering, limits).
+- Email templates and HTML escaping.
+- Email sender (mocked fetch: success, failure, missing env, CRLF rejection).
 
-Not tested: cart totals/reducer logic, DB-dependent checkout logic (stock, transactions, order creation), `getClientIp`, `generateUniqueSlug`, UI components, and end-to-end flows.
+Not tested: cart totals/reducer logic, DB-dependent checkout logic (stock, transactions, order creation), admin actions (status transitions, refunds, notes, cancel), `getClientIp`, `generateUniqueSlug`, UI components, and end-to-end flows.
 
 CI runs on push to `main` and pull requests: `npm ci`, `prisma generate`, `npm run lint`, `npm test`, `npm run build` with dummy environment variables.
 
@@ -117,7 +157,7 @@ DIRECT_URL=<your-direct-url>
 ADMIN_PASSWORD=<your-admin-password>
 ```
 
-Optional: `NEXT_PUBLIC_SITE_URL` (defaults to `https://jazz-store.vercel.app`).
+Optional: `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `NEXT_PUBLIC_SITE_URL` (defaults to `https://jazz-store.vercel.app`).
 
 ```bash
 npx prisma generate
@@ -135,7 +175,10 @@ npm run build
 - `docs/screenshots/checkout.png`
 - `docs/screenshots/admin-orders.png`
 - `docs/screenshots/mobile-360.png`
+- `docs/screenshots/admin-dashboard.png`
+- `docs/screenshots/admin-order-detail.png`
+- `docs/screenshots/order-tracking.png`
 
 ## Roadmap
 
-Admin dashboard/audit log/refunds; Stripe Test Mode; order emails; shipment tracking; Playwright E2E; promo codes; per-variant stock; image upload; admin roles.
+Stripe Test Mode; Playwright E2E; promo codes; per-variant stock; image upload; admin roles; packing slip / CSV export.
