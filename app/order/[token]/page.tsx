@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { prisma } from "@/lib/prisma";
 import { formatPrice } from "@/data/products";
 import Button from "@/components/ui/Button";
+import CancelOrderForm from "@/components/CancelOrderForm";
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
@@ -15,6 +16,7 @@ async function OrderContent({ token }: { token: string }) {
     select: {
       id: true,
       orderNumber: true,
+      status: true,
       subtotal: true,
       customerName: true,
       phone: true,
@@ -97,6 +99,18 @@ async function OrderContent({ token }: { token: string }) {
               {order.shippedAt.toLocaleString("en-GB", { timeZone: "Asia/Colombo" })}
             </p>
           )}
+        </div>
+      )}
+
+      {order.status === "CANCELLED" && (
+        <p className="mb-6 text-sm font-medium text-red-500">
+          This order has been cancelled.
+        </p>
+      )}
+
+      {order.status === "PENDING" && (
+        <div className="mb-6">
+          <CancelOrderForm token={token} />
         </div>
       )}
 
