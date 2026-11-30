@@ -28,11 +28,17 @@ describe("startOfTodayColombo", () => {
 describe("startOfDaysAgoColombo", () => {
   it("7 days ago start", () => {
     const now = new Date("2026-11-29T18:30:00Z");
-    expect(startOf7DaysAgoColombo(now).toISOString()).toBe("2026-11-22T18:30:00.000Z");
-    expect(startOfDaysAgoColombo(now, 7).toISOString()).toBe("2026-11-22T18:30:00.000Z");
+    expect(startOf7DaysAgoColombo(now).toISOString()).toBe("2026-11-23T18:30:00.000Z");
+    expect(startOfDaysAgoColombo(now, 6).toISOString()).toBe("2026-11-23T18:30:00.000Z");
+  });
+  it("7-day boundary at Colombo midnight", () => {
+    const justBefore = new Date("2026-11-23T18:29:59Z");
+    const atMidnight = new Date("2026-11-23T18:30:00Z");
+    expect(startOf7DaysAgoColombo(justBefore).toISOString()).toBe("2026-11-16T18:30:00.000Z");
+    expect(startOf7DaysAgoColombo(atMidnight).toISOString()).toBe("2026-11-17T18:30:00.000Z");
   });
   it("30 days ago start", () => {
     const now = new Date("2026-11-29T18:30:00Z");
-    expect(startOf30DaysAgoColombo(now).toISOString()).toBe("2026-10-30T18:30:00.000Z");
+    expect(startOf30DaysAgoColombo(now).toISOString()).toBe("2026-10-31T18:30:00.000Z");
   });
 });

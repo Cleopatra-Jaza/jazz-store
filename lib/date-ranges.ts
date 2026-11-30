@@ -18,9 +18,9 @@ export function startOfDaysAgoColombo(now: Date, days: number): Date {
 }
 
 export function startOf7DaysAgoColombo(now: Date): Date {
-  return startOfDayShifted(now, 7);
+  return startOfDayShifted(now, 6);
 }
 
 export function startOf30DaysAgoColombo(now: Date): Date {
-  return startOfDayShifted(now, 30);
+  return startOfDayShifted(now, 29);
 }
