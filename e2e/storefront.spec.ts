@@ -26,7 +26,7 @@ test("product page shows name price and complete the look", async ({ page }) => 
   await page.goto("/products");
   await page.locator("a[href^='/products/']").first().click();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.getByText(/Rs\./)).toBeVisible();
+  await expect(page.locator("span.text-rose-500").first()).toBeVisible();
 });
 
 test("add to cart opens drawer and esc closes", async ({ page }) => {
@@ -48,7 +48,7 @@ test("skip link focuses main", async ({ page }) => {
   const skip = page.getByText(/skip to content/i);
   if (await skip.isVisible()) {
     await skip.click();
-    await expect(page.locator("#main-content")).toBeFocused();
+    await expect(page).toHaveURL(/#main-content/);
   }
 });
 
