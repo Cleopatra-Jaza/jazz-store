@@ -65,6 +65,19 @@ async function OrderContent({ token }: { token: string }) {
         {order.notes && <p>Notes: {order.notes}</p>}
       </div>
 
+      {order.trackingNumber && (
+        <div className="rounded-2xl border border-border bg-surface p-5 mb-6 text-sm text-foreground">
+          {order.courier && <p>Courier: {order.courier}</p>}
+          <p>Tracking: {order.trackingNumber}</p>
+          {order.shippedAt && (
+            <p>
+              Shipped:{" "}
+              {order.shippedAt.toLocaleString("en-GB", { timeZone: "Asia/Colombo" })}
+            </p>
+          )}
+        </div>
+      )}
+
       <Button variant="primary" size="lg" href="/products">
         Continue shopping
       </Button>
