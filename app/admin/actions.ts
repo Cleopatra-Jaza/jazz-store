@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { OrderStatus, Gender, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
@@ -19,6 +20,8 @@ import { canTransition } from "@/lib/order-status";
 import { writeAuditLog } from "@/lib/audit";
 import { parseRefundAmount, remainingCents } from "@/lib/refund";
 import { parseCourier, parseTrackingNumber } from "@/lib/tracking";
+import { sendEmail } from "@/lib/email";
+import { buildShippedEmail } from "@/lib/email-templates";
 
 export async function login(
   _prev: string | null,
@@ -109,7 +112,7 @@ export async function updateOrderStatus(formData: FormData): Promise<void> {
     const trackingNumber = parseTrackingNumber(String(formData.get("trackingNumber") ?? ""));
     if (!courier || !trackingNumber) return;
 
-    await prisma.$transaction(async (tx) => {
+    const shipped = await prisma.$transaction(async (tx) => {
       const updated = await tx.order.updateMany({
         where: { id: orderId, status: order.status },
         data: {
@@ -119,7 +122,7 @@ export async function updateOrderStatus(formData: FormData): Promise<void> {
           shippedAt: new Date(),
         },
       });
-      if (updated.count !== 1) return;
+      if (updated.count !== 1) return false;
 
       await writeAuditLog(tx, {
         action: "order.shipped",
@@ -127,7 +130,34 @@ export async function updateOrderStatus(formData: FormData): Promise<void> {
         entityId: orderId,
         details: `${order.orderNumber ?? orderId} shipped via ${courier}`,
       });
+      return true;
     });
+
+    if (shipped && order.email) {
+      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://jazz-store.vercel.app";
+      const emailOrder = {
+        orderNumber: order.orderNumber,
+        publicToken: order.publicToken,
+        subtotal: Number(order.subtotal),
+        items: order.items.map((i) => ({
+          name: i.name,
+          color: i.color,
+          size: i.size,
+          quantity: i.quantity,
+          unitPrice: Number(i.unitPrice),
+        })),
+        courier,
+        trackingNumber,
+      };
+      after(async () => {
+        try {
+          const { subject, html, text } = buildShippedEmail(emailOrder, siteUrl);
+          await sendEmail({ to: order.email!, subject, html, text });
+        } catch (e) {
+          console.error("shipped email failed", e);
+        }
+      });
+    }
   } else {
     await prisma.$transaction(async (tx) => {
       const updated = await tx.order.updateMany({
