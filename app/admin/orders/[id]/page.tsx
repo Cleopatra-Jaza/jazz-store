@@ -7,6 +7,8 @@ import { formatPrice } from "@/data/products";
 import { updateOrderStatus } from "@/app/admin/actions";
 import { allowedNextStatuses } from "@/lib/order-status";
 import AdminNoteForm from "@/components/AdminNoteForm";
+import RefundForm from "@/components/RefundForm";
+import { remainingCents } from "@/lib/refund";
 
 export const metadata: Metadata = {
   title: "Order | Admin",
@@ -25,6 +27,13 @@ async function OrderContent({
     include: { items: true },
   });
   if (!order) notFound();
+
+  const refunds = await prisma.refund.findMany({
+    where: { orderId: id },
+    orderBy: { createdAt: "desc" },
+  });
+  const hasRestocked = refunds.some((r) => r.restocked);
+  const remaining = remainingCents(order.subtotal.toString(), order.refundedTotal.toString());
 
   return (
     <main className="min-h-[85vh] pt-10 pb-20 px-6 lg:px-12">
@@ -55,6 +64,33 @@ async function OrderContent({
 
 
         <AdminNoteForm orderId={order.id} initialNote={order.adminNote ?? null} />
+
+        <section className="mb-6 rounded-2xl border border-border bg-surface p-5">
+          <h2 className="text-lg font-semibold text-foreground mb-3">Refunds</h2>
+          <p className="text-sm text-muted-foreground mb-2">
+            Refunded total: {formatPrice(Number(order.refundedTotal))} · Refundable:{" "}
+            {formatPrice(remaining / 100)}
+          </p>
+          {refunds.length > 0 && (
+            <ul className="space-y-2 mb-4">
+              {refunds.map((r) => (
+                <li key={r.id} className="text-sm text-foreground">
+                  {r.createdAt.toLocaleString("en-GB", { timeZone: "Asia/Colombo" })} —{" "}
+                  {formatPrice(Number(r.amount))}
+                  {r.reason ? ` — ${r.reason}` : ""}
+                  {r.restocked ? " (restocked)" : ""}
+                </li>
+              ))}
+            </ul>
+          )}
+          {order.status === "DELIVERED" && remaining > 0 && (
+            <RefundForm
+              orderId={order.id}
+              remainingCents={remaining}
+              hasRestocked={hasRestocked}
+            />
+          )}
+        </section>
 
         <form action={updateOrderStatus} className="mb-6 flex flex-wrap gap-2">
           <input type="hidden" name="orderId" value={order.id} />
