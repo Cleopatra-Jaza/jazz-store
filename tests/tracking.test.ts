@@ -15,15 +15,44 @@ describe("parseCourier", () => {
   });
 });
 
-describe("parseTrackingNumber", () => {
-  it("accepts valid", () => {
-    expect(parseTrackingNumber("ABC-123")).toBe("ABC-123");
-    expect(parseTrackingNumber("TRK_999.1")).toBe("TRK_999.1");
+describe("parseCourier boundaries", () => {
+  it("60 chars valid", () => {
+    expect(parseCourier("a".repeat(60))).not.toBeNull();
   });
-  it("rejects invalid", () => {
-    expect(parseTrackingNumber("")).toBeNull();
-    expect(parseTrackingNumber("has space")).toBeNull();
-    expect(parseTrackingNumber("<img>")).toBeNull();
+  it("61 chars invalid", () => {
+    expect(parseCourier("a".repeat(61))).toBeNull();
+  });
+  it("whitespace-only invalid", () => {
+    expect(parseCourier("   ")).toBeNull();
+  });
+  it("unicode invalid", () => {
+    expect(parseCourier("café")).toBeNull();
+  });
+  it("newline invalid", () => {
+    expect(parseCourier("a\nb")).toBeNull();
+  });
+  it("<script> invalid", () => {
+    expect(parseCourier("<script>")).toBeNull();
+  });
+});
+
+describe("parseTrackingNumber boundaries", () => {
+  it("100 chars valid", () => {
+    expect(parseTrackingNumber("a".repeat(100))).not.toBeNull();
+  });
+  it("101 chars invalid", () => {
     expect(parseTrackingNumber("a".repeat(101))).toBeNull();
+  });
+  it("whitespace-only invalid", () => {
+    expect(parseTrackingNumber("   ")).toBeNull();
+  });
+  it("unicode invalid", () => {
+    expect(parseTrackingNumber("café")).toBeNull();
+  });
+  it("newline invalid", () => {
+    expect(parseTrackingNumber("a\nb")).toBeNull();
+  });
+  it("<script> invalid", () => {
+    expect(parseTrackingNumber("<script>")).toBeNull();
   });
 });
