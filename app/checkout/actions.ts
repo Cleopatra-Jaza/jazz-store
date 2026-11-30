@@ -162,6 +162,8 @@ export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> 
     }
   }
 
+  const slugs = [...new Set(cleanedItems.map((i) => i.slug))];
+
   let products;
   try {
     products = await prisma.product.findMany({
@@ -249,7 +251,7 @@ export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> 
 
         if (code) {
           const promo = await tx.promoCode.findUnique({ where: { code } });
-          if (!promo || !isPromoUsable(promo, Math.round(subtotal * 100), new Date())) {
+          if (!promo || !isPromoUsable(promo as unknown as Parameters<typeof isPromoUsable>[0], Math.round(subtotal * 100), new Date())) {
             throw new PromoInvalidError();
           }
           const redeem = await tx.promoCode.updateMany({
@@ -290,7 +292,7 @@ export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> 
             discountTotal: Math.round(discountCents) / 100,
             items: { create: orderItems },
           },
-          select: { id: true, orderNumber: true, publicToken: true },
+          select: { id: true, orderNumber: true, publicToken: true, discountTotal: true },
         });
         return created;
       });
@@ -400,3 +402,4 @@ export async function getUnavailableCartItemKeys(
   }
   return [...unavailable];
 }
+

@@ -10,6 +10,10 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+async function createPromoAction(formData: FormData) {
+  await createPromo(null, formData);
+}
+
 async function PromosContent() {
   if (!(await isAdmin())) redirect("/admin/login");
 
@@ -22,7 +26,7 @@ async function PromosContent() {
           Promo codes
         </h1>
 
-        <form action={createPromo} className="mb-8 space-y-3 rounded-2xl border border-border bg-surface p-5">
+        <form action={createPromoAction} className="mb-8 space-y-3 rounded-2xl border border-border bg-surface p-5">
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label className="text-sm text-foreground" htmlFor="code">Code</label>

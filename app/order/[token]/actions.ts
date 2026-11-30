@@ -48,6 +48,7 @@ export async function cancelOrderByToken(
       }
 
       // Trade-off: promo usedCount is not restored when an order is cancelled.
+      // Trade-off: promo usedCount is not restored when an order is cancelled.
       if (order.stockDeducted) {
         const totals = new Map<string, number>();
         for (const item of order.items) {

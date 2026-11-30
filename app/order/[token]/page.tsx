@@ -20,6 +20,7 @@ async function OrderContent({ token }: { token: string }) {
       subtotal: true,
       discountTotal: true,
       promoCode: true,
+      customerName: true,
       phone: true,
       address: true,
       city: true,
