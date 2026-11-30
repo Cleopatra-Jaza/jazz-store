@@ -5,13 +5,15 @@ import { isAdmin } from "@/lib/admin-auth";
 import { prisma } from "@/lib/prisma";
 import { formatPrice } from "@/data/products";
 import { updateOrderStatus } from "@/app/admin/actions";
+import { allowedNextStatuses } from "@/lib/order-status";
+import AdminNoteForm from "@/components/AdminNoteForm";
+import RefundForm from "@/components/RefundForm";
+import { remainingCents } from "@/lib/refund";
 
 export const metadata: Metadata = {
   title: "Order | Admin",
   robots: { index: false, follow: false },
 };
-
-const STATUSES = ["PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED"];
 
 async function OrderContent({
   params,
@@ -26,11 +28,21 @@ async function OrderContent({
   });
   if (!order) notFound();
 
+  const refunds = await prisma.refund.findMany({
+    where: { orderId: id },
+    orderBy: { createdAt: "desc" },
+  });
+  const hasRestocked = refunds.some((r) => r.restocked);
+  const remaining = remainingCents(order.subtotal.toString(), order.refundedTotal.toString());
+
   return (
     <main className="min-h-[85vh] pt-10 pb-20 px-6 lg:px-12">
       <div className="max-w-3xl mx-auto">
         <h1 className="text-3xl font-bold text-foreground font-display mb-6">
-          Order #{order.id.slice(-8).toUpperCase()}
+          Order #{order.orderNumber ?? order.id.slice(-8).toUpperCase()}
+          <span className="ml-3 text-sm font-medium text-muted-foreground border border-border rounded-full px-3 py-1 align-middle">
+            {order.status}
+          </span>
         </h1>
         <p className="text-sm text-muted-foreground mb-6">
           {order.createdAt.toLocaleString("en-GB", { timeZone: "Asia/Colombo" })}
@@ -40,7 +52,7 @@ async function OrderContent({
           <p className="text-foreground font-medium">{order.customerName}</p>
           <p className="text-sm text-muted-foreground">
             {order.phone}
-            {order.email ? ` · ${order.email}` : ""}
+            {order.email ? ` | ${order.email}` : ""}
           </p>
           <p className="text-sm text-muted-foreground">
             {order.address}, {order.city}
@@ -50,19 +62,45 @@ async function OrderContent({
           )}
         </div>
 
+
+        <AdminNoteForm orderId={order.id} initialNote={order.adminNote ?? null} />
+
+        <section className="mb-6 rounded-2xl border border-border bg-surface p-5">
+          <h2 className="text-lg font-semibold text-foreground mb-3">Refunds</h2>
+          <p className="text-sm text-muted-foreground mb-2">
+            Refunded total: {formatPrice(Number(order.refundedTotal))} · Refundable:{" "}
+            {formatPrice(remaining / 100)}
+          </p>
+          {refunds.length > 0 && (
+            <ul className="space-y-2 mb-4">
+              {refunds.map((r) => (
+                <li key={r.id} className="text-sm text-foreground">
+                  {r.createdAt.toLocaleString("en-GB", { timeZone: "Asia/Colombo" })} —{" "}
+                  {formatPrice(Number(r.amount))}
+                  {r.reason ? ` — ${r.reason}` : ""}
+                  {r.restocked ? " (restocked)" : ""}
+                </li>
+              ))}
+            </ul>
+          )}
+          {order.status === "DELIVERED" && remaining > 0 && (
+            <RefundForm
+              orderId={order.id}
+              remainingCents={remaining}
+              hasRestocked={hasRestocked}
+            />
+          )}
+        </section>
+
         <form action={updateOrderStatus} className="mb-6 flex flex-wrap gap-2">
           <input type="hidden" name="orderId" value={order.id} />
-          {STATUSES.map((s) => (
+          {allowedNextStatuses(order.status).map((s) => (
             <button
               key={s}
               type="submit"
               name="status"
               value={s}
-              className={`rounded-full border px-3 py-1 text-xs transition-colors ${
-                order.status === s
-                  ? "border-accent bg-accent text-white"
-                  : "border-border text-foreground hover:bg-surface"
-              }`}
+              className="rounded-full border border-border px-3 py-1 text-xs text-foreground hover:bg-surface"
             >
               {s}
             </button>
@@ -105,3 +143,4 @@ export default function AdminOrderDetailPage({
     </Suspense>
   );
 }
+

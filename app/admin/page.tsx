@@ -4,8 +4,10 @@ import { redirect } from "next/navigation";
 import { isAdmin } from "@/lib/admin-auth";
 import { prisma } from "@/lib/prisma";
 import { OrderStatus } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { formatPrice } from "@/data/products";
 import { logout, updateOrderStatus, updateProductPrice, addProduct, setProductActive, updateProduct } from "./actions";
+import { startOfTodayColombo, startOf7DaysAgoColombo, startOf30DaysAgoColombo } from "@/lib/date-ranges";
 
 export const metadata: Metadata = {
   title: "Admin | Jazz",
@@ -54,6 +56,59 @@ async function AdminContent({ searchParams }: { searchParams: Promise<{ q?: stri
     orderBy: { name: "asc" },
   });
 
+  const todayStart = startOfTodayColombo(new Date());
+  const sevenStart = startOf7DaysAgoColombo(new Date());
+  const thirtyStart = startOf30DaysAgoColombo(new Date());
+
+  const [
+    ordersToday,
+    orders7d,
+    orders30d,
+    revenueAgg,
+    expectedAgg,
+    pendingCount,
+    lowStock,
+    topItems,
+  ] = await Promise.all([
+    prisma.order.count({ where: { createdAt: { gte: todayStart }, status: { not: "CANCELLED" } } }),
+    prisma.order.count({ where: { createdAt: { gte: sevenStart }, status: { not: "CANCELLED" } } }),
+    prisma.order.count({ where: { createdAt: { gte: thirtyStart }, status: { not: "CANCELLED" } } }),
+    prisma.order.aggregate({
+      where: { status: "DELIVERED" },
+      _sum: { subtotal: true, refundedTotal: true },
+    }),
+    prisma.order.aggregate({
+      where: { status: { in: ["PENDING", "CONFIRMED", "SHIPPED"] } },
+      _sum: { subtotal: true },
+    }),
+    prisma.order.count({ where: { status: "PENDING" } }),
+    prisma.product.findMany({
+      where: { active: true, stock: { lte: 5 } },
+      select: { slug: true, name: true, stock: true },
+      orderBy: { stock: "asc" },
+      take: 10,
+    }),
+    prisma.orderItem.groupBy({
+      by: ["productSlug"],
+      where: { order: { status: { not: "CANCELLED" } } },
+      _sum: { quantity: true },
+      orderBy: { _sum: { quantity: "desc" } },
+      take: 5,
+    }),
+  ]);
+
+  const revenue = (revenueAgg._sum.subtotal ?? new Prisma.Decimal(0)).sub(
+    revenueAgg._sum.refundedTotal ?? new Prisma.Decimal(0)
+  );
+  const expected = Number(expectedAgg._sum.subtotal ?? 0);
+
+  const productBySlug = new Map(products.map((p) => [p.slug, p.name]));
+  const topProducts = topItems.map((t) => ({
+    slug: t.productSlug,
+    name: productBySlug.get(t.productSlug) ?? t.productSlug,
+    qty: t._sum.quantity ?? 0,
+  }));
+
   return (
     <div className="max-w-5xl mx-auto">
       <div className="flex items-center justify-between mb-8">
@@ -68,7 +123,75 @@ async function AdminContent({ searchParams }: { searchParams: Promise<{ q?: stri
         </form>
       </div>
 
-      <h2 className="text-xl font-semibold text-foreground mb-4">Products</h2>
+      <section className="mb-8" aria-labelledby="dashboard-heading">
+        <h2 id="dashboard-heading" className="text-xl font-semibold text-foreground mb-4">
+          Dashboard
+        </h2>
+        <div className="grid gap-4 sm:grid-cols-3 mb-4">
+          <div className="rounded-2xl border border-border bg-surface p-4">
+            <p className="text-sm text-muted-foreground">Orders today</p>
+            <p className="text-2xl font-bold text-foreground">{ordersToday}</p>
+          </div>
+          <div className="rounded-2xl border border-border bg-surface p-4">
+            <p className="text-sm text-muted-foreground">Orders last 7 days</p>
+            <p className="text-2xl font-bold text-foreground">{orders7d}</p>
+          </div>
+          <div className="rounded-2xl border border-border bg-surface p-4">
+            <p className="text-sm text-muted-foreground">Orders last 30 days</p>
+            <p className="text-2xl font-bold text-foreground">{orders30d}</p>
+          </div>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-3 mb-4">
+          <div className="rounded-2xl border border-border bg-surface p-4">
+            <p className="text-sm text-muted-foreground">Revenue (delivered)</p>
+            <p className="text-2xl font-bold text-foreground">{formatPrice(Number(revenue))}</p>
+          </div>
+          <div className="rounded-2xl border border-border bg-surface p-4">
+            <p className="text-sm text-muted-foreground">Expected (pending/confirmed/shipped)</p>
+            <p className="text-2xl font-bold text-foreground">{formatPrice(expected)}</p>
+          </div>
+          <div className="rounded-2xl border border-border bg-surface p-4">
+            <p className="text-sm text-muted-foreground">Pending orders</p>
+            <p className="text-2xl font-bold text-foreground">{pendingCount}</p>
+          </div>
+        </div>
+
+        <div className="mb-4">
+          <h3 className="text-lg font-semibold text-foreground mb-2">Low stock (≤5)</h3>
+          {lowStock.length === 0 ? (
+            <p className="text-sm text-muted-foreground">None.</p>
+          ) : (
+            <ul className="space-y-1">
+              {lowStock.map((p) => (
+                <li key={p.slug} className="text-sm text-foreground">
+                  {p.name} ({p.slug}) — {p.stock} left
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="mb-8">
+          <h3 className="text-lg font-semibold text-foreground mb-2">Top products</h3>
+          {topProducts.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No sales yet.</p>
+          ) : (
+            <ol className="space-y-1">
+              {topProducts.map((p, i) => (
+                <li key={p.slug} className="text-sm text-foreground">
+                  {i + 1}. {p.name} — {p.qty} sold
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      </section>
+
+      <p className="mb-6 text-sm">
+        <a href="/admin/activity" className="text-accent hover:underline">
+          View activity log
+        </a>
+      </p>
       <details className="mb-8 rounded-2xl border border-border bg-surface p-4">
         <summary className="cursor-pointer font-medium text-foreground">
           Add product
