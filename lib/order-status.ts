@@ -14,11 +14,11 @@ const TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
 };
 
 export function allowedNextStatuses(current: string): OrderStatus[] {
-  if (!(current in TRANSITIONS)) return [];
+  if (!Object.prototype.hasOwnProperty.call(TRANSITIONS, current)) return [];
   return TRANSITIONS[current as OrderStatus];
 }
 
 export function canTransition(from: string, to: string): boolean {
-  if (!(from in TRANSITIONS)) return false;
+  if (!Object.prototype.hasOwnProperty.call(TRANSITIONS, from)) return false;
   return TRANSITIONS[from as OrderStatus].includes(to as OrderStatus);
 }

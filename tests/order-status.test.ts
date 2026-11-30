@@ -35,9 +35,23 @@ describe("canTransition", () => {
   it("rejects unknown from", () => {
     expect(canTransition("FOO", "PENDING")).toBe(false);
   });
-  it("rejects unknown to", () => {
-    expect(canTransition("PENDING", "FOO")).toBe(false);
-  });
+describe("prototype-key safety", () => {
+  const tricky = ["constructor", "toString", "__proto__", "hasOwnProperty", ""];
+  for (const input of tricky) {
+    it(`allowedNextStatuses(${JSON.stringify(input)}) returns []`, () => {
+      expect(() => allowedNextStatuses(input)).not.toThrow();
+      expect(allowedNextStatuses(input)).toEqual([]);
+    });
+    it(`canTransition(${JSON.stringify(input)}, "PENDING") is false`, () => {
+      expect(() => canTransition(input, "PENDING")).not.toThrow();
+      expect(canTransition(input, "PENDING")).toBe(false);
+    });
+    it(`canTransition("PENDING", ${JSON.stringify(input)}) is false`, () => {
+      expect(() => canTransition("PENDING", input)).not.toThrow();
+      expect(canTransition("PENDING", input)).toBe(false);
+    });
+  }
+});
   it("rejects same status", () => {
     for (const s of STATUSES) {
       expect(canTransition(s, s)).toBe(false);
