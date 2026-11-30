@@ -92,20 +92,80 @@ async function OrderContent({
           )}
         </section>
 
-        <form action={updateOrderStatus} className="mb-6 flex flex-wrap gap-2">
-          <input type="hidden" name="orderId" value={order.id} />
-          {allowedNextStatuses(order.status).map((s) => (
+        {order.courier && order.trackingNumber && (
+          <div className="mb-6 rounded-2xl border border-border bg-surface p-4 text-sm text-foreground">
+            <p>Courier: {order.courier}</p>
+            <p>Tracking: {order.trackingNumber}</p>
+            {order.shippedAt && (
+              <p>
+                Shipped:{" "}
+                {order.shippedAt.toLocaleString("en-GB", { timeZone: "Asia/Colombo" })}
+              </p>
+            )}
+          </div>
+        )}
+
+        {allowedNextStatuses(order.status).includes("SHIPPED") ? (
+          <form action={updateOrderStatus} className="mb-6 space-y-3">
+            <input type="hidden" name="orderId" value={order.id} />
+            <input type="hidden" name="status" value="SHIPPED" />
+            <div>
+              <label htmlFor="courier" className="text-sm font-medium text-foreground">
+                Courier
+              </label>
+              <input
+                id="courier"
+                name="courier"
+                required
+                maxLength={60}
+                pattern="[A-Za-z0-9 &'.,-]+"
+                title="Letters, digits, space, &, ., ,, ', -"
+                className="mt-1 w-full rounded-xl border border-border bg-surface px-4 py-2 text-foreground"
+              />
+              <p className="mt-1 text-xs text-muted-foreground">
+                Letters, digits, space, &, ., ,, &apos;, -
+              </p>
+            </div>
+            <div>
+              <label htmlFor="trackingNumber" className="text-sm font-medium text-foreground">
+                Tracking number
+              </label>
+              <input
+                id="trackingNumber"
+                name="trackingNumber"
+                required
+                maxLength={100}
+                pattern="[A-Za-z0-9_.\-/]+"
+                title="Letters, digits, -, _, /, ."
+                className="mt-1 w-full rounded-xl border border-border bg-surface px-4 py-2 text-foreground"
+              />
+              <p className="mt-1 text-xs text-muted-foreground">
+                Letters, digits, -, _, /, .
+              </p>
+            </div>
             <button
-              key={s}
               type="submit"
-              name="status"
-              value={s}
-              className="rounded-full border border-border px-3 py-1 text-xs text-foreground hover:bg-surface"
+              className="rounded-full bg-accent px-4 py-1.5 text-sm text-white hover:bg-accent-hover"
             >
-              {s}
+              Mark shipped
             </button>
-          ))}
-        </form>
+          </form>
+        ) : (
+          <form action={updateOrderStatus} className="mb-6 flex flex-wrap gap-2">
+            <input type="hidden" name="orderId" value={order.id} />
+            {allowedNextStatuses(order.status).map((s) => (
+              <button
+                key={s}
+                type="submit"
+                name="status"
+                value={s}
+                className="rounded-full border border-border px-3 py-1 text-xs text-foreground hover:bg-surface"
+              >
+                {s}
+              </button>
+            ))}
+          </form>
+        )}
 
         <ul className="space-y-2 mb-6">
           {order.items.map((item) => (

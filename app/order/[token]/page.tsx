@@ -12,7 +12,29 @@ export const metadata: Metadata = {
 async function OrderContent({ token }: { token: string }) {
   const order = await prisma.order.findUnique({
     where: { publicToken: token },
-    include: { items: true },
+    select: {
+      id: true,
+      orderNumber: true,
+      subtotal: true,
+      customerName: true,
+      phone: true,
+      address: true,
+      city: true,
+      notes: true,
+      courier: true,
+      trackingNumber: true,
+      shippedAt: true,
+      items: {
+        select: {
+          id: true,
+          name: true,
+          color: true,
+          size: true,
+          quantity: true,
+          unitPrice: true,
+        },
+      },
+    },
   });
 
   if (!order) notFound();
@@ -64,6 +86,19 @@ async function OrderContent({ token }: { token: string }) {
         </p>
         {order.notes && <p>Notes: {order.notes}</p>}
       </div>
+
+      {order.trackingNumber && (
+        <div className="rounded-2xl border border-border bg-surface p-5 mb-6 text-sm text-foreground">
+          {order.courier && <p>Courier: {order.courier}</p>}
+          <p>Tracking: {order.trackingNumber}</p>
+          {order.shippedAt && (
+            <p>
+              Shipped:{" "}
+              {order.shippedAt.toLocaleString("en-GB", { timeZone: "Asia/Colombo" })}
+            </p>
+          )}
+        </div>
+      )}
 
       <Button variant="primary" size="lg" href="/products">
         Continue shopping

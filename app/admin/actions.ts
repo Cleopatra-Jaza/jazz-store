@@ -18,6 +18,7 @@ import { isAllowedSize } from "@/lib/sizes";
 import { canTransition } from "@/lib/order-status";
 import { writeAuditLog } from "@/lib/audit";
 import { parseRefundAmount, remainingCents } from "@/lib/refund";
+import { parseCourier, parseTrackingNumber } from "@/lib/tracking";
 
 export async function login(
   _prev: string | null,
@@ -101,6 +102,30 @@ export async function updateOrderStatus(formData: FormData): Promise<void> {
         entityType: "Order",
         entityId: orderId,
         details: `${order.orderNumber ?? orderId} ${order.status}->CANCELLED`,
+      });
+    });
+  } else if (target === OrderStatus.SHIPPED) {
+    const courier = parseCourier(String(formData.get("courier") ?? ""));
+    const trackingNumber = parseTrackingNumber(String(formData.get("trackingNumber") ?? ""));
+    if (!courier || !trackingNumber) return;
+
+    await prisma.$transaction(async (tx) => {
+      const updated = await tx.order.updateMany({
+        where: { id: orderId, status: order.status },
+        data: {
+          status: OrderStatus.SHIPPED,
+          courier,
+          trackingNumber,
+          shippedAt: new Date(),
+        },
+      });
+      if (updated.count !== 1) return;
+
+      await writeAuditLog(tx, {
+        action: "order.shipped",
+        entityType: "Order",
+        entityId: orderId,
+        details: `${order.orderNumber ?? orderId} shipped via ${courier}`,
       });
     });
   } else {
