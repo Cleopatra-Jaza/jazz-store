@@ -1,15 +1,19 @@
 import { test, expect } from "@playwright/test";
 
 test("empty checkout shows validation error", async ({ page }) => {
-  await page.goto("/products");
-  await page.locator("a[href^='/products/']").first().click();
-  const addBtn = page.getByRole("button", { name: /add to cart/i }).first();
-  await expect(addBtn).toBeVisible();
-  await addBtn.click();
-  const drawer = page.getByRole("dialog");
-  await expect(drawer).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(drawer).toBeHidden();
+  await page.addInitScript(() => {
+    const item = {
+      key: "apex-oversized-tee__black__S",
+      slug: "apex-oversized-tee",
+      name: "Apex Oversized Tee",
+      image: "/images/products/apex.jpg",
+      color: "black",
+      size: "S",
+      price: 9500,
+      quantity: 1,
+    };
+    window.localStorage.setItem("jazz-cart", JSON.stringify([item]));
+  });
   await page.goto("/checkout");
   const submit = page.getByRole("button", { name: /place order/i });
   await expect(submit).toBeVisible();

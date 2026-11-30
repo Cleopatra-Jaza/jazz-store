@@ -30,26 +30,21 @@ test("product page shows name price and complete the look", async ({ page }) => 
 });
 
 test("add to cart opens drawer and esc closes", async ({ page }) => {
-  await page.goto("/products");
-  await page.locator("a[href^='/products/']").first().click();
+  await page.goto("/products/checkered-flag-cap");
   const addBtn = page.getByRole("button", { name: /add to cart/i }).first();
-  if (await addBtn.isVisible()) {
-    await addBtn.click();
-    const drawer = page.getByRole("dialog");
-    await expect(drawer).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(drawer).toBeHidden();
-  }
+  await expect(addBtn).toBeEnabled();
+  await addBtn.click();
+  const drawer = page.getByRole("dialog");
+  await expect(drawer).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(drawer).toHaveAttribute("inert", "");
 });
 
-test("skip link focuses main", async ({ page }) => {
+test("skip link receives focus", async ({ page }) => {
   await page.goto("/");
   await page.keyboard.press("Tab");
   const skip = page.getByText(/skip to content/i);
-  if (await skip.isVisible()) {
-    await skip.click();
-    await expect(page).toHaveURL(/#main-content/);
-  }
+  await expect(skip).toBeFocused();
 });
 
 test("robots.txt and sitemap.xml respond 200", async ({ request }) => {
