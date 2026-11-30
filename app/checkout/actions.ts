@@ -7,6 +7,9 @@ import { Prisma } from "@prisma/client";
 import { isAllowedSize } from "@/lib/sizes";
 import { normalizePhone } from "@/lib/phone";
 import { randomUUID } from "node:crypto";
+import { after } from "next/server";
+import { sendEmail } from "@/lib/email";
+import { buildConfirmationEmail } from "@/lib/email-templates";
 
 export interface CheckoutItemInput {
   slug: string;
@@ -265,6 +268,30 @@ export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> 
         publicToken: order.publicToken!,
         expiresAt: Date.now() + 10_000,
       });
+
+      if (email) {
+        const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://jazz-store.vercel.app";
+        const emailOrder = {
+          orderNumber: order.orderNumber,
+          publicToken: order.publicToken,
+          subtotal,
+          items: orderItems.map((i) => ({
+            name: i.name,
+            color: i.color,
+            size: i.size,
+            quantity: i.quantity,
+            unitPrice: i.unitPrice,
+          })),
+        };
+        after(async () => {
+          try {
+            const { subject, html, text } = buildConfirmationEmail(emailOrder, siteUrl);
+            await sendEmail({ to: email, subject, html, text });
+          } catch (e) {
+            console.error("confirmation email failed", e);
+          }
+        });
+      }
 
       return {
         ok: true,
