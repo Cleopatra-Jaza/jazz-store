@@ -65,6 +65,9 @@ model Order {
   orderNumber   String?     @unique
   publicToken   String?     @unique
   stockDeducted Boolean     @default(false)
+  courier       String?
+  trackingNumber String?
+  shippedAt     DateTime?
   refunds       Refund[]
 
   @@index([createdAt])
