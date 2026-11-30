@@ -63,7 +63,7 @@ export default function RefundForm({
             checked={restock}
             onChange={(e) => setRestock(e.target.checked)}
           />
-          Return items to stock
+          Return ALL order items to stock (only once per order)
         </label>
       )}
       {state && (

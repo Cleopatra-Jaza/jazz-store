@@ -309,6 +309,15 @@ export async function createRefund(
       );
       if (cents > remaining) return "Amount exceeds the refundable balance.";
 
+      if (restock) {
+        if (!order.stockDeducted)
+          return "Stock was not deducted for this order, nothing to restock.";
+        const already = await tx.refund.count({
+          where: { orderId, restocked: true },
+        });
+        if (already > 0) return "Items were already restocked for this order.";
+      }
+
       const updated = await tx.order.updateMany({
         where: {
           id: orderId,
@@ -321,11 +330,6 @@ export async function createRefund(
         return "Order changed, please reload and try again.";
 
       if (restock) {
-        const already = await tx.refund.count({
-          where: { orderId, restocked: true },
-        });
-        if (already > 0) return "Items were already restocked for this order.";
-
         const totals = new Map<string, number>();
         for (const item of order.items) {
           totals.set(
