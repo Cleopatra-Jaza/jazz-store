@@ -30,7 +30,10 @@ async function OrderContent({
     <main className="min-h-[85vh] pt-10 pb-20 px-6 lg:px-12">
       <div className="max-w-3xl mx-auto">
         <h1 className="text-3xl font-bold text-foreground font-display mb-6">
-          Order #{order.id.slice(-8).toUpperCase()}
+          Order #{order.orderNumber ?? order.id.slice(-8).toUpperCase()}
+          <span className="ml-3 text-sm font-medium text-muted-foreground border border-border rounded-full px-3 py-1 align-middle">
+            {order.status}
+          </span>
         </h1>
         <p className="text-sm text-muted-foreground mb-6">
           {order.createdAt.toLocaleString("en-GB", { timeZone: "Asia/Colombo" })}
@@ -40,7 +43,7 @@ async function OrderContent({
           <p className="text-foreground font-medium">{order.customerName}</p>
           <p className="text-sm text-muted-foreground">
             {order.phone}
-            {order.email ? ` · ${order.email}` : ""}
+            {order.email ? ` | ${order.email}` : ""}
           </p>
           <p className="text-sm text-muted-foreground">
             {order.address}, {order.city}
