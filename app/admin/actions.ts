@@ -15,6 +15,8 @@ import { isLimited, recordFailure, clearLimit } from "@/lib/rate-limit";
 import { generateUniqueSlug } from "@/lib/products";
 import { isAllowedImageUrl } from "@/lib/image-allowlist";
 import { isAllowedSize } from "@/lib/sizes";
+import { canTransition } from "@/lib/order-status";
+import { writeAuditLog } from "@/lib/audit";
 
 export async function login(
   _prev: string | null,
@@ -59,10 +61,13 @@ export async function updateOrderStatus(formData: FormData): Promise<void> {
   });
   if (!order || order.status === OrderStatus.CANCELLED) return;
 
-  if (status === OrderStatus.CANCELLED) {
+  const target = status as OrderStatus;
+  if (!canTransition(order.status, target)) return;
+
+  if (target === OrderStatus.CANCELLED) {
     await prisma.$transaction(async (tx) => {
       const updated = await tx.order.updateMany({
-        where: { id: orderId, status: { not: OrderStatus.CANCELLED } },
+        where: { id: orderId, status: order.status },
         data: { status: OrderStatus.CANCELLED },
       });
       if (updated.count !== 1) return;
@@ -89,18 +94,33 @@ export async function updateOrderStatus(formData: FormData): Promise<void> {
           data: { stockDeducted: false },
         });
       }
+
+      await writeAuditLog(tx, {
+        action: "order.cancelled",
+        entityType: "Order",
+        entityId: orderId,
+        details: `${order.orderNumber ?? orderId} ${order.status}->CANCELLED`,
+      });
     });
   } else {
     await prisma.$transaction(async (tx) => {
       const updated = await tx.order.updateMany({
-        where: { id: orderId, status: { not: OrderStatus.CANCELLED } },
-        data: { status: status as OrderStatus },
+        where: { id: orderId, status: order.status },
+        data: { status: target },
       });
       if (updated.count !== 1) return;
+
+      await writeAuditLog(tx, {
+        action: "order.status_changed",
+        entityType: "Order",
+        entityId: orderId,
+        details: `${order.orderNumber ?? orderId} ${order.status}->${target}`,
+      });
     });
   }
 
   revalidatePath("/admin");
+  revalidatePath(`/admin/orders/${orderId}`);
 }
 
 export async function updateProductPrice(formData: FormData): Promise<void> {
@@ -224,9 +244,6 @@ export async function updateProduct(formData: FormData): Promise<void> {
 
 export async function setProductActive(formData: FormData): Promise<void> {
   if (!(await isAdmin())) redirect("/admin/login");
-
-  const slug = String(formData.get("slug") ?? "").trim();
-  const active = String(formData.get("active") ?? "") === "true";
   if (!slug) return;
 
   await prisma.product.update({

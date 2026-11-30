@@ -5,6 +5,7 @@ import { isAdmin } from "@/lib/admin-auth";
 import { prisma } from "@/lib/prisma";
 import { formatPrice } from "@/data/products";
 import { updateOrderStatus } from "@/app/admin/actions";
+import { allowedNextStatuses } from "@/lib/order-status";
 
 export const metadata: Metadata = {
   title: "Order | Admin",
@@ -50,19 +51,16 @@ async function OrderContent({
           )}
         </div>
 
+
         <form action={updateOrderStatus} className="mb-6 flex flex-wrap gap-2">
           <input type="hidden" name="orderId" value={order.id} />
-          {STATUSES.map((s) => (
+          {allowedNextStatuses(order.status).map((s) => (
             <button
               key={s}
               type="submit"
               name="status"
               value={s}
-              className={`rounded-full border px-3 py-1 text-xs transition-colors ${
-                order.status === s
-                  ? "border-accent bg-accent text-white"
-                  : "border-border text-foreground hover:bg-surface"
-              }`}
+              className="rounded-full border border-border px-3 py-1 text-xs text-foreground hover:bg-surface"
             >
               {s}
             </button>
@@ -105,3 +103,4 @@ export default function AdminOrderDetailPage({
     </Suspense>
   );
 }
+
