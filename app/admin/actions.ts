@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { OrderStatus, Gender } from "@prisma/client";
+import { OrderStatus, Gender, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
   isAdmin,
@@ -17,6 +17,7 @@ import { isAllowedImageUrl } from "@/lib/image-allowlist";
 import { isAllowedSize } from "@/lib/sizes";
 import { canTransition } from "@/lib/order-status";
 import { writeAuditLog } from "@/lib/audit";
+import { parseRefundAmount, remainingCents } from "@/lib/refund";
 
 export async function login(
   _prev: string | null,
@@ -272,6 +273,106 @@ export async function updateAdminNote(formData: FormData): Promise<void> {
   });
 
   revalidatePath(`/admin/orders/${orderId}`);
+}
+
+export async function createRefund(
+  _prevState: string | null,
+  formData: FormData
+): Promise<string | null> {
+  if (!(await isAdmin())) redirect("/admin/login");
+
+  const orderId = String(formData.get("orderId") ?? "").trim();
+  const amountInput = String(formData.get("amount") ?? "").trim();
+  const reason = String(formData.get("reason") ?? "").trim().slice(0, 200);
+  const restock = formData.get("restock") === "on";
+
+  if (!orderId) return "Missing order.";
+
+  const cents = parseRefundAmount(amountInput);
+  if (cents === null) return "Enter a valid refund amount.";
+
+  const amountDecimal = new Prisma.Decimal(amountInput);
+
+  try {
+    const result = await prisma.$transaction(async (tx) => {
+      const order = await tx.order.findUnique({
+        where: { id: orderId },
+        include: { items: true },
+      });
+      if (!order) return "Order not found.";
+      if (order.status !== OrderStatus.DELIVERED)
+        return "Refunds are only allowed for delivered orders.";
+
+      const remaining = remainingCents(
+        order.subtotal.toString(),
+        order.refundedTotal.toString()
+      );
+      if (cents > remaining) return "Amount exceeds the refundable balance.";
+
+      const updated = await tx.order.updateMany({
+        where: {
+          id: orderId,
+          status: OrderStatus.DELIVERED,
+          refundedTotal: order.refundedTotal,
+        },
+        data: { refundedTotal: { increment: amountDecimal } },
+      });
+      if (updated.count !== 1)
+        return "Order changed, please reload and try again.";
+
+      if (restock) {
+        const already = await tx.refund.count({
+          where: { orderId, restocked: true },
+        });
+        if (already > 0) return "Items were already restocked for this order.";
+
+        const totals = new Map<string, number>();
+        for (const item of order.items) {
+          totals.set(
+            item.productSlug,
+            (totals.get(item.productSlug) ?? 0) + item.quantity
+          );
+        }
+        for (const [slug, qty] of totals) {
+          const res = await tx.product.updateMany({
+            where: { slug },
+            data: { stock: { increment: qty } },
+          });
+          if (res.count === 0) {
+            console.error(`stock restore failed: product not found for slug ${slug}`);
+          }
+        }
+      }
+
+      await tx.refund.create({
+        data: {
+          orderId,
+          amount: amountDecimal,
+          reason: reason || null,
+          restocked: restock,
+        },
+      });
+
+      await writeAuditLog(tx, {
+        action: "order.refunded",
+        entityType: "Order",
+        entityId: orderId,
+        details: `${order.orderNumber ?? orderId} refund ${amountInput} LKR${restock ? ", restocked" : ""}`,
+      });
+
+      return null;
+    });
+
+    if (result !== null) return result;
+  } catch (e) {
+    console.error("createRefund failed", e);
+    return "Could not create refund. Please try again.";
+  }
+
+  revalidatePath("/admin");
+  revalidatePath(`/admin/orders/${orderId}`);
+  revalidatePath("/admin/activity");
+  return null;
 }
 
 export async function setProductActive(formData: FormData): Promise<void> {
