@@ -118,8 +118,13 @@ async function OrderContent({
                 name="courier"
                 required
                 maxLength={60}
+                pattern="[A-Za-z0-9 &'.,-]+"
+                title="Letters, digits, space, &, ., ,, ', -"
                 className="mt-1 w-full rounded-xl border border-border bg-surface px-4 py-2 text-foreground"
               />
+              <p className="mt-1 text-xs text-muted-foreground">
+                Letters, digits, space, &, ., ,, &apos;, -
+              </p>
             </div>
             <div>
               <label htmlFor="trackingNumber" className="text-sm font-medium text-foreground">
@@ -130,8 +135,13 @@ async function OrderContent({
                 name="trackingNumber"
                 required
                 maxLength={100}
+                pattern="[A-Za-z0-9_.\-/]+"
+                title="Letters, digits, -, _, /, ."
                 className="mt-1 w-full rounded-xl border border-border bg-surface px-4 py-2 text-foreground"
               />
+              <p className="mt-1 text-xs text-muted-foreground">
+                Letters, digits, -, _, /, .
+              </p>
             </div>
             <button
               type="submit"
