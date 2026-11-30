@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { isAdmin } from "@/lib/admin-auth";
 import { prisma } from "@/lib/prisma";
 import { OrderStatus } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { formatPrice } from "@/data/products";
 import { logout, updateOrderStatus, updateProductPrice, addProduct, setProductActive, updateProduct } from "./actions";
 import { startOfTodayColombo, startOf7DaysAgoColombo, startOf30DaysAgoColombo } from "@/lib/date-ranges";
@@ -96,8 +97,9 @@ async function AdminContent({ searchParams }: { searchParams: Promise<{ q?: stri
     }),
   ]);
 
-  const revenue =
-    Number(revenueAgg._sum.subtotal ?? 0) - Number(revenueAgg._sum.refundedTotal ?? 0);
+  const revenue = (revenueAgg._sum.subtotal ?? new Prisma.Decimal(0)).sub(
+    revenueAgg._sum.refundedTotal ?? new Prisma.Decimal(0)
+  );
   const expected = Number(expectedAgg._sum.subtotal ?? 0);
 
   const productBySlug = new Map(products.map((p) => [p.slug, p.name]));
@@ -142,7 +144,7 @@ async function AdminContent({ searchParams }: { searchParams: Promise<{ q?: stri
         <div className="grid gap-4 sm:grid-cols-3 mb-4">
           <div className="rounded-2xl border border-border bg-surface p-4">
             <p className="text-sm text-muted-foreground">Revenue (delivered)</p>
-            <p className="text-2xl font-bold text-foreground">{formatPrice(revenue)}</p>
+            <p className="text-2xl font-bold text-foreground">{formatPrice(Number(revenue))}</p>
           </div>
           <div className="rounded-2xl border border-border bg-surface p-4">
             <p className="text-sm text-muted-foreground">Expected (pending/confirmed/shipped)</p>
