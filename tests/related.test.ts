@@ -64,3 +64,34 @@ describe("pickRelated", () => {
     expect(new Set(slugs).size).toBe(slugs.length);
   });
 });
+
+describe("fallback group", () => {
+  it("returns exactly limit when enough mixed candidates", () => {
+    const current = mk("a", "tops", "men");
+    const all = [
+      mk("b", "bottoms", "women", true, "b"),
+      mk("c", "bottoms", "women", true, "c"),
+      mk("d", "bottoms", "women", true, "d"),
+      mk("e", "bottoms", "women", true, "e"),
+      mk("f", "bottoms", "women", true, "f"),
+      mk("g", "bottoms", "women", true, "g"),
+    ];
+    const res = pickRelated(current, all, 4);
+    expect(res).toHaveLength(4);
+    expect(res.map((p) => p.slug)).toEqual(["b", "c", "d", "e"]);
+  });
+
+  it("candidates sharing gender only are returned", () => {
+    const current = mk("a", "tops", "men");
+    const all = [mk("b", "bottoms", "men", true, "b")];
+    const res = pickRelated(current, all, 4);
+    expect(res.map((p) => p.slug)).toEqual(["b"]);
+  });
+
+  it("candidates sharing neither are returned", () => {
+    const current = mk("a", "tops", "men");
+    const all = [mk("b", "bottoms", "women", true, "b")];
+    const res = pickRelated(current, all, 4);
+    expect(res.map((p) => p.slug)).toEqual(["b"]);
+  });
+});

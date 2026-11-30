@@ -21,8 +21,10 @@ export function pickRelated<T extends RelatedProduct>(
   const sameGender = candidates
     .filter((p) => p.gender === current.gender && p.category !== current.category)
     .sort((a, b) => a.name.localeCompare(b.name) || a.slug.localeCompare(b.slug));
+  const sameCategorySlugs = new Set(sameCategory.map((p) => p.slug));
+  const sameGenderSlugs = new Set(sameGender.map((p) => p.slug));
   const rest = candidates
-    .filter((p) => p.category !== current.category && p.gender !== current.gender)
+    .filter((p) => !sameCategorySlugs.has(p.slug) && !sameGenderSlugs.has(p.slug))
     .sort((a, b) => a.name.localeCompare(b.name) || a.slug.localeCompare(b.slug));
 
   const ordered: T[] = [];
