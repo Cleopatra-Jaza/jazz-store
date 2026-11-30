@@ -6,13 +6,12 @@ import { prisma } from "@/lib/prisma";
 import { formatPrice } from "@/data/products";
 import { updateOrderStatus } from "@/app/admin/actions";
 import { allowedNextStatuses } from "@/lib/order-status";
+import AdminNoteForm from "@/components/AdminNoteForm";
 
 export const metadata: Metadata = {
   title: "Order | Admin",
   robots: { index: false, follow: false },
 };
-
-const STATUSES = ["PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED"];
 
 async function OrderContent({
   params,
@@ -51,6 +50,8 @@ async function OrderContent({
           )}
         </div>
 
+
+        <AdminNoteForm orderId={order.id} initialNote={order.adminNote ?? null} />
 
         <form action={updateOrderStatus} className="mb-6 flex flex-wrap gap-2">
           <input type="hidden" name="orderId" value={order.id} />

@@ -1,6 +1,6 @@
-import type { Prisma } from "@prisma/client";
+import type { Prisma, PrismaClient } from "@prisma/client";
 
-type DbClient = Prisma.TransactionClient | any;
+type DbClient = PrismaClient | Prisma.TransactionClient;
 
 export async function writeAuditLog(
   db: DbClient,

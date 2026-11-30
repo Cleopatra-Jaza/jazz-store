@@ -242,8 +242,43 @@ export async function updateProduct(formData: FormData): Promise<void> {
   revalidatePath("/admin");
 }
 
+export async function updateAdminNote(formData: FormData): Promise<void> {
+  if (!(await isAdmin())) redirect("/admin/login");
+
+  const orderId = String(formData.get("orderId") ?? "").trim();
+  const raw = String(formData.get("note") ?? "");
+  const note = raw.trim();
+
+  if (!orderId) return;
+  if (note.length > 1000) return;
+
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    select: { id: true, orderNumber: true },
+  });
+  if (!order) return;
+
+  await prisma.$transaction(async (tx) => {
+    await tx.order.update({
+      where: { id: orderId },
+      data: { adminNote: note === "" ? null : note },
+    });
+    await writeAuditLog(tx, {
+      action: "order.note_updated",
+      entityType: "Order",
+      entityId: orderId,
+      details: `${order.orderNumber ?? orderId} note updated`,
+    });
+  });
+
+  revalidatePath(`/admin/orders/${orderId}`);
+}
+
 export async function setProductActive(formData: FormData): Promise<void> {
   if (!(await isAdmin())) redirect("/admin/login");
+
+  const slug = String(formData.get("slug") ?? "").trim();
+  const active = String(formData.get("active") ?? "") === "true";
   if (!slug) return;
 
   await prisma.product.update({
