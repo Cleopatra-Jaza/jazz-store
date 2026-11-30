@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { products as seedProducts } from "@/data/products";
 import type { Product } from "@/data/products";
 import { slugify } from "@/lib/slug";
+import { pickRelated } from "@/lib/related";
 
 export async function getAllSlugs(): Promise<string[]> {
   try {
@@ -65,6 +66,40 @@ export async function getAllProducts(): Promise<Product[]> {
       image: v.image,
     })),
   }));
+}
+
+export async function getRelatedProducts(slug: string): Promise<Product[]> {
+  let all: Product[] = [];
+  try {
+    const rows = await prisma.product.findMany({
+      where: { active: true },
+      include: { variants: true },
+      orderBy: { name: "asc" },
+    });
+    all = rows.map((p) => ({
+      id: p.id,
+      slug: p.slug,
+      name: p.name,
+      category: p.category,
+      gender: p.gender,
+      price: Number(p.price),
+      sizes: p.sizes,
+      stock: p.stock,
+      description: p.description,
+      variants: p.variants.map((v) => ({
+        color: v.color,
+        hex: v.hex,
+        image: v.image,
+      })),
+    }));
+    if (all.length === 0) all = seedProducts;
+  } catch {
+    all = seedProducts;
+  }
+
+  const current = all.find((p) => p.slug === slug);
+  if (!current) return [];
+  return pickRelated(current, all, 4);
 }
 
 export async function generateUniqueSlug(name: string): Promise<string> {

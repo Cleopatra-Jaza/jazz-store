@@ -1,9 +1,10 @@
 import { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { getAllSlugs, getProductBySlug } from "@/lib/products";
+import { getAllSlugs, getProductBySlug, getRelatedProducts } from "@/lib/products";
 import Button from "@/components/ui/Button";
 import ProductDetail from "@/components/ProductDetail";
+import ProductCard from "@/components/ProductCard";
 
 export async function generateStaticParams() {
   const slugs = await getAllSlugs();
@@ -80,6 +81,33 @@ async function ProductContent({
   );
 }
 
+async function RelatedProducts({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  let related: Awaited<ReturnType<typeof getRelatedProducts>> = [];
+  try {
+    related = await getRelatedProducts(slug);
+  } catch {
+    related = [];
+  }
+  if (related.length === 0) return null;
+  return (
+    <section className="mt-16" aria-labelledby="related-heading">
+      <h2 id="related-heading" className="text-2xl font-bold text-foreground font-display mb-6">
+        Complete the Look
+      </h2>
+      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        {related.map((p) => (
+          <ProductCard key={p.slug} product={p} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export default function ProductPage({
   params,
 }: {
@@ -97,6 +125,9 @@ export default function ProductPage({
           fallback={<p className="text-muted-foreground">Loading product...</p>}
         >
           <ProductContent params={params} />
+        </Suspense>
+        <Suspense fallback={null}>
+          <RelatedProducts params={params} />
         </Suspense>
       </div>
     </main>
