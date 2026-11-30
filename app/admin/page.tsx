@@ -191,6 +191,10 @@ async function AdminContent({ searchParams }: { searchParams: Promise<{ q?: stri
         <a href="/admin/activity" className="text-accent hover:underline">
           View activity log
         </a>
+        {" · "}
+        <a href="/admin/orders/export" className="text-accent hover:underline">
+          Export CSV
+        </a>
       </p>
       <details className="mb-8 rounded-2xl border border-border bg-surface p-4">
         <summary className="cursor-pointer font-medium text-foreground">
