@@ -77,6 +77,7 @@ export async function updateOrderStatus(formData: FormData): Promise<void> {
       });
       if (updated.count !== 1) return;
 
+      // Trade-off: promo usedCount is not restored when an order is cancelled.
       if (order.stockDeducted) {
         const totals = new Map<string, number>();
         for (const item of order.items) {
