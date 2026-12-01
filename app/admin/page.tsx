@@ -54,7 +54,7 @@ async function AdminContent({ searchParams }: { searchParams: Promise<{ q?: stri
   ]);
 
   const products = await prisma.product.findMany({
-    select: { slug: true, name: true, price: true, active: true, stock: true, category: true, gender: true, description: true, sizes: true },
+    select: { slug: true, name: true, price: true, active: true, stock: true, category: true, gender: true, description: true, sizes: true, variants: { select: { color: true } } },
     orderBy: { name: "asc" },
   });
 

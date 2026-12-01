@@ -25,7 +25,7 @@ export default function ImageUpload({ targetInputId }: ImageUploadProps) {
     try {
       const form = new FormData();
       form.append("file", file);
-      const res = await fetch("/api/admin/upload", { method: "POST", body: form });
+      const res = await fetch("/admin/upload", { method: "POST", body: form });
       if (!res.ok) {
         let msg = "Upload failed.";
         if (res.status === 503) msg = "Image upload is not configured.";
