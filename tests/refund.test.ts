@@ -44,4 +44,12 @@ describe("remainingCents", () => {
     expect(remainingCents("100.00", "100.00")).toBe(0);
     expect(remainingCents("100.00", "150.00")).toBe(0);
   });
+  it("subtracts discount", () => {
+    expect(remainingCents("50.00", "0.00", "10.00")).toBe(4000);
+    expect(remainingCents("50.00", "40.00", "10.00")).toBe(0);
+    expect(remainingCents("50.00", "0.00", "100.00")).toBe(0);
+  });
+  it("default discount keeps old behaviour", () => {
+    expect(remainingCents("100.00", "30.00", "0")).toBe(7000);
+  });
 });

@@ -16,6 +16,7 @@ export default function CheckoutPage() {
   const [mounted, setMounted] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [promoCode, setPromoCode] = useState("");
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -37,6 +38,7 @@ export default function CheckoutPage() {
       city: String(form.get("city") ?? ""),
       notes: String(form.get("notes") ?? ""),
       website: String(form.get("website") ?? ""),
+      promoCode,
       items: items.map((i) => ({
         slug: i.slug,
         color: i.color,
@@ -96,6 +98,8 @@ export default function CheckoutPage() {
             <input id="city" name="city" required placeholder="City" aria-describedby={error ? "checkout-error" : undefined} className={inputClass} />
             <label htmlFor="notes" className="sr-only">Notes (optional)</label>
             <textarea id="notes" name="notes" rows={3} placeholder="Notes (optional)" aria-describedby={error ? "checkout-error" : undefined} className={inputClass} />
+            <label htmlFor="promoCode" className="sr-only">Promo code</label>
+            <input id="promoCode" name="promoCode" placeholder="Promo code (optional)" value={promoCode} onChange={(e) => setPromoCode(e.target.value)} className={inputClass} />
             <input
               type="text"
               name="website"
@@ -139,6 +143,9 @@ export default function CheckoutPage() {
               <span>Subtotal</span>
               <span>{formatPrice(subtotal)}</span>
             </div>
+            {promoCode && (
+              <p className="text-xs text-muted-foreground">Promo code: {promoCode}</p>
+            )}
             <p className="mt-2 text-xs text-muted-foreground">
               Final total is confirmed by our server using current prices.
             </p>
