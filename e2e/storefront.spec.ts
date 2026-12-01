@@ -5,8 +5,7 @@ test("home loads", async ({ page }) => {
   await expect(page).toHaveTitle(/Jazz/i);
 });
 
-test("products page lists products @db", async ({ page }) => {
-  test.skip(!process.env.E2E_DB, "needs database");
+test("products page lists products", async ({ page }) => {
   await page.goto("/products");
   const cards = page.locator("a[href^='/products/']");
   await expect(cards.first()).toBeVisible();
@@ -23,16 +22,14 @@ test("size/colour filter changes the list", async ({ page }) => {
   }
 });
 
-test("product page shows name price and complete the look @db", async ({ page }) => {
-  test.skip(!process.env.E2E_DB, "needs database");
+test("product page shows name price and complete the look", async ({ page }) => {
   await page.goto("/products");
   await page.locator("a[href^='/products/']").first().click();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.locator("span.text-rose-500").first()).toBeVisible();
 });
 
-test("add to cart opens drawer and esc closes @db", async ({ page }) => {
-  test.skip(!process.env.E2E_DB, "needs database");
+test("add to cart opens drawer and esc closes", async ({ page }) => {
   await page.goto("/products/checkered-flag-cap");
   const addBtn = page.getByRole("button", { name: /add to cart/i }).first();
   await expect(addBtn).toBeEnabled();

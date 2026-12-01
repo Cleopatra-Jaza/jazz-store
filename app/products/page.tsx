@@ -1,6 +1,7 @@
 import { Metadata } from "next";
 import { Suspense } from "react";
 import type { Product } from "@/data/products";
+import { products as seedProducts } from "@/data/products";
 import ProductGrid from "@/components/ProductGrid";
 import { prisma } from "@/lib/prisma";
 
@@ -15,28 +16,34 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 async function ProductList() {
-  const rows = await prisma.product.findMany({
-    where: { active: true },
-    include: { variants: true },
-    orderBy: { id: "asc" },
-  });
+  let products: Product[] = [];
+  try {
+    const rows = await prisma.product.findMany({
+      where: { active: true },
+      include: { variants: true },
+      orderBy: { id: "asc" },
+    });
 
-  const products: Product[] = rows.map((p) => ({
-    id: p.id,
-    slug: p.slug,
-    name: p.name,
-    category: p.category,
-    gender: p.gender,
-    price: Number(p.price),
-    sizes: p.sizes,
-    stock: p.stock,
-    description: p.description,
-    variants: p.variants.map((v) => ({
-      color: v.color,
-      hex: v.hex,
-      image: v.image,
-    })),
-  }));
+    products = rows.map((p) => ({
+      id: p.id,
+      slug: p.slug,
+      name: p.name,
+      category: p.category,
+      gender: p.gender,
+      price: Number(p.price),
+      sizes: p.sizes,
+      stock: p.stock,
+      description: p.description,
+      variants: p.variants.map((v) => ({
+        color: v.color,
+        hex: v.hex,
+        image: v.image,
+      })),
+    }));
+  } catch {
+    console.error("Failed to load products");
+    products = seedProducts;
+  }
 
   return <ProductGrid products={products} />;
 }
