@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, afterEach } from "vitest";
 import { isAllowedImageUrl } from "@/lib/image-allowlist";
 
 describe("isAllowedImageUrl", () => {
@@ -34,5 +34,74 @@ describe("isAllowedImageUrl", () => {
 
   it("rejects credentials in URL", () => {
     expect(isAllowedImageUrl("https://user:pass@example.com/img.jpg")).toBe(false);
+  });
+});
+describe("supabase upload urls", () => {
+  const originalUrl = process.env.SUPABASE_URL;
+  const originalBucket = process.env.SUPABASE_STORAGE_BUCKET;
+  afterEach(() => {
+    if (originalUrl === undefined) delete process.env.SUPABASE_URL;
+    else process.env.SUPABASE_URL = originalUrl;
+    if (originalBucket === undefined) delete process.env.SUPABASE_STORAGE_BUCKET;
+    else process.env.SUPABASE_STORAGE_BUCKET = originalBucket;
+  });
+
+  it("env missing -> external host rejected", () => {
+    delete process.env.SUPABASE_URL;
+    delete process.env.SUPABASE_STORAGE_BUCKET;
+    expect(isAllowedImageUrl("https://abc.supabase.co/storage/v1/object/public/product-images/x.jpg")).toBe(false);
+  });
+
+  it("env invalid -> rejected", () => {
+    process.env.SUPABASE_URL = "not a url";
+    expect(isAllowedImageUrl("https://abc.supabase.co/storage/v1/object/public/product-images/x.jpg")).toBe(false);
+  });
+
+  it("valid upload url accepted", () => {
+    process.env.SUPABASE_URL = "https://abc.supabase.co";
+    process.env.SUPABASE_STORAGE_BUCKET = "product-images";
+    expect(isAllowedImageUrl("https://abc.supabase.co/storage/v1/object/public/product-images/x.jpg")).toBe(true);
+  });
+
+  it("wrong host rejected", () => {
+    process.env.SUPABASE_URL = "https://abc.supabase.co";
+    process.env.SUPABASE_STORAGE_BUCKET = "product-images";
+    expect(isAllowedImageUrl("https://evil.com/storage/v1/object/public/product-images/x.jpg")).toBe(false);
+  });
+
+  it("wrong bucket path rejected", () => {
+    process.env.SUPABASE_URL = "https://abc.supabase.co";
+    process.env.SUPABASE_STORAGE_BUCKET = "product-images";
+    expect(isAllowedImageUrl("https://abc.supabase.co/storage/v1/object/public/other-bucket/x.jpg")).toBe(false);
+  });
+
+  it("http scheme rejected", () => {
+    process.env.SUPABASE_URL = "https://abc.supabase.co";
+    process.env.SUPABASE_STORAGE_BUCKET = "product-images";
+    expect(isAllowedImageUrl("http://abc.supabase.co/storage/v1/object/public/product-images/x.jpg")).toBe(false);
+  });
+
+  it("extra query rejected", () => {
+    process.env.SUPABASE_URL = "https://abc.supabase.co";
+    process.env.SUPABASE_STORAGE_BUCKET = "product-images";
+    expect(isAllowedImageUrl("https://abc.supabase.co/storage/v1/object/public/product-images/x.jpg?q=1")).toBe(false);
+  });
+
+  it("path traversal rejected", () => {
+    process.env.SUPABASE_URL = "https://abc.supabase.co";
+    process.env.SUPABASE_STORAGE_BUCKET = "product-images";
+    expect(isAllowedImageUrl("https://abc.supabase.co/storage/v1/object/public/product-images/../secret")).toBe(false);
+  });
+
+  it("credentials in URL rejected", () => {
+    process.env.SUPABASE_URL = "https://abc.supabase.co";
+    process.env.SUPABASE_STORAGE_BUCKET = "product-images";
+    expect(isAllowedImageUrl("https://user:pass@abc.supabase.co/storage/v1/object/public/product-images/x.jpg")).toBe(false);
+  });
+
+  it("javascript: URL rejected", () => {
+    process.env.SUPABASE_URL = "https://abc.supabase.co";
+    process.env.SUPABASE_STORAGE_BUCKET = "product-images";
+    expect(isAllowedImageUrl("javascript:alert(1)")).toBe(false);
   });
 });
