@@ -364,7 +364,8 @@ export async function createRefund(
 
       const remaining = remainingCents(
         order.subtotal.toString(),
-        order.refundedTotal.toString()
+        order.refundedTotal.toString(),
+        order.discountTotal.toString()
       );
       if (cents > remaining) return "Amount exceeds the refundable balance.";
 

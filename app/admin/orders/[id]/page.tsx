@@ -33,7 +33,11 @@ async function OrderContent({
     orderBy: { createdAt: "desc" },
   });
   const hasRestocked = refunds.some((r) => r.restocked);
-  const remaining = remainingCents(order.subtotal.toString(), order.refundedTotal.toString());
+  const remaining = remainingCents(
+    order.subtotal.toString(),
+    order.refundedTotal.toString(),
+    order.discountTotal.toString()
+  );
 
   return (
     <main className="min-h-[85vh] pt-10 pb-20 px-6 lg:px-12">

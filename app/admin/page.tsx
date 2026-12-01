@@ -75,7 +75,7 @@ async function AdminContent({ searchParams }: { searchParams: Promise<{ q?: stri
     prisma.order.count({ where: { createdAt: { gte: thirtyStart }, status: { not: "CANCELLED" } } }),
     prisma.order.aggregate({
       where: { status: "DELIVERED" },
-      _sum: { subtotal: true, refundedTotal: true },
+      _sum: { subtotal: true, refundedTotal: true, discountTotal: true },
     }),
     prisma.order.aggregate({
       where: { status: { in: ["PENDING", "CONFIRMED", "SHIPPED"] } },
@@ -97,9 +97,9 @@ async function AdminContent({ searchParams }: { searchParams: Promise<{ q?: stri
     }),
   ]);
 
-  const revenue = (revenueAgg._sum.subtotal ?? new Prisma.Decimal(0)).sub(
-    revenueAgg._sum.refundedTotal ?? new Prisma.Decimal(0)
-  );
+  const revenue = (revenueAgg._sum.subtotal ?? new Prisma.Decimal(0))
+    .sub(revenueAgg._sum.discountTotal ?? new Prisma.Decimal(0))
+    .sub(revenueAgg._sum.refundedTotal ?? new Prisma.Decimal(0));
   const expected = Number(expectedAgg._sum.subtotal ?? 0);
 
   const productBySlug = new Map(products.map((p) => [p.slug, p.name]));

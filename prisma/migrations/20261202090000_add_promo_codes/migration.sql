@@ -26,3 +26,5 @@ ALTER TABLE "Order" ADD CONSTRAINT "Order_discountTotal_lte_subtotal" CHECK ("di
 
 CREATE UNIQUE INDEX "PromoCode_code_key" ON "PromoCode"("code");
 CREATE INDEX "PromoCode_active_idx" ON "PromoCode"("active");
+ALTER TABLE "Order" ADD CONSTRAINT "Order_refundedTotal_lte_paid" CHECK ("refundedTotal" <= "subtotal" - "discountTotal");
+
