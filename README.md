@@ -127,7 +127,7 @@ Known limitations:
 
 ## Testing and CI
 
-165 unit tests (Vitest) across 16 files cover:
+173 unit tests (Vitest) across 17 files cover:
 - `formatPrice` (LKR formatting).
 - `normalizePhone` (Sri Lankan mobile formats and invalid inputs).
 - Rate limiter (allow up to limit, block after, window reset, clear).
@@ -144,6 +144,8 @@ Known limitations:
 - Promo code normalization, discount calculation and usability.
 
 Not tested: cart totals/reducer logic, DB-dependent checkout logic (stock, transactions, order creation, promo redemption), admin actions (status transitions, refunds, notes, cancel, promo management), `getClientIp`, `generateUniqueSlug`, UI components, and end-to-end flows.
+
+End-to-end (Playwright, Chromium): 11 tests total. 10 run in CI without a database (home, products list, filters, product page, add-to-cart/Escape, skip link, robots/sitemap, admin redirect, no horizontal scroll at 360px, empty-checkout validation). 1 is tagged `@db` and skipped unless `E2E_DB=1` (full order placement). Run locally with `npm run test:e2e` after `npm run build` (the Playwright webServer starts the production build).
 
 CI runs on push to `main` and pull requests: `npm ci`, `prisma generate`, `npm run lint`, `npm test`, `npm run build` with dummy environment variables.
 
@@ -185,4 +187,4 @@ npm run build
 
 ## Roadmap
 
-Stripe Test Mode; Playwright E2E; packing slip / CSV export; per-variant stock; image upload; admin roles.
+Stripe Test Mode; per-variant stock; image upload; admin roles.
