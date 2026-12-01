@@ -19,28 +19,34 @@ export async function getAllSlugs(): Promise<string[]> {
 }
 
 export async function getProductBySlug(slug: string): Promise<Product | null> {
-  const p = await prisma.product.findUnique({
-    where: { slug },
-    include: { variants: true },
-  });
-  if (!p || !p.active) return null;
+  try {
+    const p = await prisma.product.findUnique({
+      where: { slug },
+      include: { variants: true },
+    });
+    if (!p || !p.active) return null;
 
-  return {
-    id: p.id,
-    slug: p.slug,
-    name: p.name,
-    category: p.category,
-    gender: p.gender,
-    price: Number(p.price),
-    sizes: p.sizes,
-    stock: p.stock,
-    description: p.description,
-    variants: p.variants.map((v) => ({
-      color: v.color,
-      hex: v.hex,
-      image: v.image,
-    })),
-  };
+    return {
+      id: p.id,
+      slug: p.slug,
+      name: p.name,
+      category: p.category,
+      gender: p.gender,
+      price: Number(p.price),
+      sizes: p.sizes,
+      stock: p.stock,
+      description: p.description,
+      variants: p.variants.map((v) => ({
+        color: v.color,
+        hex: v.hex,
+        image: v.image,
+      })),
+    };
+  } catch {
+    console.error("Failed to load product");
+    const p = seedProducts.find((s) => s.slug === slug);
+    return p ? (p as Product) : null;
+  }
 }
 
 export async function getAllProducts(): Promise<Product[]> {
