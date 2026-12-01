@@ -310,6 +310,7 @@ export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> 
           orderNumber: order.orderNumber,
           publicToken: order.publicToken,
           subtotal,
+          discountTotal: Number(order.discountTotal),
           items: orderItems.map((i) => ({
             name: i.name,
             color: i.color,
