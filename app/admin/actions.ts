@@ -282,6 +282,9 @@ export async function updateProduct(formData: FormData): Promise<void> {
   if (!Number.isInteger(stock) || stock < 0 || stock > 100000) return;
   if (sizes.length === 0 || sizes.some((s) => !isAllowedSize(s))) return;
 
+  const image = String(formData.get("image") ?? "").trim();
+  if (image && !isAllowedImageUrl(image)) return;
+
   const existing = await prisma.product.findUnique({ where: { slug }, select: { id: true } });
   if (!existing) return;
 
@@ -297,6 +300,13 @@ export async function updateProduct(formData: FormData): Promise<void> {
       sizes,
     },
   });
+
+  if (image) {
+    await prisma.variant.updateMany({
+      where: { productId: existing.id },
+      data: { image },
+    });
+  }
 
   revalidatePath("/", "layout");
   revalidatePath("/admin");

@@ -31,7 +31,7 @@ export async function uploadProductImage(
         "Content-Type": mime,
         "x-upsert": "false",
       },
-      body: bytes as any,
+      body: bytes as BodyInit,
       signal: AbortSignal.timeout(10000),
     });
 
