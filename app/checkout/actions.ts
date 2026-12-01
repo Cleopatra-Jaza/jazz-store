@@ -6,6 +6,7 @@ import { checkRateLimit } from "@/lib/rate-limit";
 import { Prisma } from "@prisma/client";
 import { isAllowedSize } from "@/lib/sizes";
 import { normalizePhone } from "@/lib/phone";
+import { normalizeCode, isPromoUsable, computeDiscountCents } from "@/lib/promo";
 import { randomUUID } from "node:crypto";
 import { after } from "next/server";
 import { sendEmail } from "@/lib/email";
@@ -27,6 +28,7 @@ export interface CheckoutInput {
   notes?: string;
   items: CheckoutItemInput[];
   website?: string; // honeypot
+  promoCode?: string;
 }
 
 export type CheckoutResult =
@@ -59,6 +61,8 @@ class InsufficientStockError extends Error {
     super("insufficient stock");
   }
 }
+
+class PromoInvalidError extends Error {}
 
 function generateOrderNumber(): string {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -149,7 +153,17 @@ export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> 
     cleanedItems.push({ slug, color, size, quantity });
   }
 
+  const code = normalizeCode(String(input?.promoCode ?? ""));
+
+  if (code) {
+    const rlPromo = checkRateLimit(`promo:${ip}`, 10, 15 * 60 * 1000);
+    if (!rlPromo.allowed) {
+      return { ok: false, error: "Too many requests. Please try again later." };
+    }
+  }
+
   const slugs = [...new Set(cleanedItems.map((i) => i.slug))];
+
   let products;
   try {
     products = await prisma.product.findMany({
@@ -232,6 +246,25 @@ export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> 
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const order = await prisma.$transaction(async (tx) => {
+        let promoCodeStr: string | null = null;
+        let discountCents = 0;
+
+        if (code) {
+          const promo = await tx.promoCode.findUnique({ where: { code } });
+          if (!promo || !isPromoUsable(promo as unknown as Parameters<typeof isPromoUsable>[0], Math.round(subtotal * 100), new Date())) {
+            throw new PromoInvalidError();
+          }
+          const redeem = await tx.promoCode.updateMany({
+            where: { id: promo.id, active: true, usedCount: promo.usedCount },
+            data: { usedCount: { increment: 1 } },
+          });
+          if (redeem.count !== 1) {
+            throw new PromoInvalidError();
+          }
+          discountCents = computeDiscountCents(promo.type, promo.value.toString(), Math.round(subtotal * 100));
+          promoCodeStr = promo.code;
+        }
+
         for (const [productId, qty] of totals) {
           const product = byId.get(productId)!;
           const res = await tx.product.updateMany({
@@ -255,9 +288,11 @@ export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> 
             orderNumber: generateOrderNumber(),
             publicToken: randomUUID(),
             stockDeducted: true,
+            promoCode: promoCodeStr,
+            discountTotal: Math.round(discountCents) / 100,
             items: { create: orderItems },
           },
-          select: { id: true, orderNumber: true, publicToken: true },
+          select: { id: true, orderNumber: true, publicToken: true, discountTotal: true },
         });
         return created;
       });
@@ -305,6 +340,9 @@ export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> 
           ok: false,
           error: `${e.productName}: only ${e.available} left in stock.`,
         };
+      }
+      if (e instanceof PromoInvalidError) {
+        return { ok: false, error: "This code is not valid." };
       }
       if (
         e instanceof Prisma.PrismaClientKnownRequestError &&
@@ -364,3 +402,4 @@ export async function getUnavailableCartItemKeys(
   }
   return [...unavailable];
 }
+

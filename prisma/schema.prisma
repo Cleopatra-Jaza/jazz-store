@@ -12,6 +12,11 @@ enum Gender {
   unisex
 }
 
+enum PromoType {
+  PERCENT
+  FIXED
+}
+
 model Product {
   id          String    @id @default(cuid())
   slug        String    @unique
@@ -61,6 +66,8 @@ model Order {
   subtotal      Decimal     @db.Decimal(10, 2)
   refundedTotal Decimal     @default(0) @db.Decimal(10, 2)
   adminNote     String?
+  promoCode     String?
+  discountTotal Decimal     @default(0) @db.Decimal(10, 2)
   items         OrderItem[]
   orderNumber   String?     @unique
   publicToken   String?     @unique
@@ -110,4 +117,19 @@ model AuditLog {
 
   @@index([createdAt])
   @@index([entityType, entityId])
+}
+
+model PromoCode {
+  id           String     @id @default(cuid())
+  code         String     @unique
+  type         PromoType
+  value        Decimal    @db.Decimal(10, 2)
+  minSubtotal  Decimal    @default(0) @db.Decimal(10, 2)
+  maxUses      Int?
+  usedCount    Int        @default(0)
+  expiresAt    DateTime?
+  active       Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+
+  @@index([active])
 }

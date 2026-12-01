@@ -25,10 +25,15 @@ export function fromCents(cents: number): string {
   return `${sign}${whole}.${String(frac).padStart(2, "0")}`;
 }
 
-export function remainingCents(subtotalStr: string, refundedStr: string): number {
+export function remainingCents(
+  subtotalStr: string,
+  refundedStr: string,
+  discountStr: string = "0"
+): number {
   const sub = toCents(subtotalStr);
   const ref = toCents(refundedStr);
-  if (sub === null || ref === null) return 0;
-  const rem = sub - ref;
+  const disc = toCents(discountStr);
+  if (sub === null || ref === null || disc === null) return 0;
+  const rem = sub - disc - ref;
   return rem < 0 ? 0 : rem;
 }

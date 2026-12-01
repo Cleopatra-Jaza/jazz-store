@@ -13,6 +13,8 @@ interface OrderEmailInput {
   orderNumber: string | null;
   publicToken: string | null;
   subtotal: number | string;
+  discountTotal?: number | string;
+  promoCode?: string | null;
   items: Array<{
     name: string;
     color: string;
@@ -47,15 +49,18 @@ export function buildConfirmationEmail(
   const subject = `Your Jazz Store order ${ref}`.trim();
   const { html: itemsHtml, text: itemsText } = renderItems(order);
   const link = `${siteUrl}/order/${order.publicToken ?? ""}`;
+  const discount = Number(order.discountTotal ?? 0);
+  const total = Number(order.subtotal) - discount;
   const html = `<h1>Order confirmed</h1>
 <p>Thank you for your order ${escapeHtml(ref)}.</p>
 ${itemsHtml}
-<p>Total: ${escapeHtml(formatPrice(Number(order.subtotal)))}</p>
+${discount > 0 ? `<p>Discount${order.promoCode ? ` (${escapeHtml(order.promoCode)})` : ""}: -${escapeHtml(formatPrice(discount))}</p>` : ""}
+<p>Total: ${escapeHtml(formatPrice(total))}</p>
 <p>Payment: Cash on Delivery</p>
 <p><a href="${escapeHtml(link)}">View your order</a></p>`;
-  const text = `Order confirmed\n\nThank you for your order ${ref}.\n\n${itemsText}\nTotal: ${formatPrice(
-    Number(order.subtotal)
-  )}\nPayment: Cash on Delivery\nView your order: ${link}\n`;
+  const text = `Order confirmed\n\nThank you for your order ${ref}.\n\n${itemsText}\n${
+    discount > 0 ? `Discount${order.promoCode ? ` (${order.promoCode})` : ""}: -${formatPrice(discount)}\n` : ""
+  }Total: ${formatPrice(total)}\nPayment: Cash on Delivery\nView your order: ${link}\n`;
   return { subject, html, text };
 }
 

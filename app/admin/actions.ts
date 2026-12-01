@@ -20,6 +20,7 @@ import { canTransition } from "@/lib/order-status";
 import { writeAuditLog } from "@/lib/audit";
 import { parseRefundAmount, remainingCents } from "@/lib/refund";
 import { parseCourier, parseTrackingNumber } from "@/lib/tracking";
+import { normalizeCode } from "@/lib/promo";
 import { sendEmail } from "@/lib/email";
 import { buildShippedEmail } from "@/lib/email-templates";
 
@@ -77,6 +78,8 @@ export async function updateOrderStatus(formData: FormData): Promise<void> {
       });
       if (updated.count !== 1) return;
 
+      // Trade-off: promo usedCount is not restored when an order is cancelled.
+      // Trade-off: promo usedCount is not restored when an order is cancelled.
       if (order.stockDeducted) {
         const totals = new Map<string, number>();
         for (const item of order.items) {
@@ -139,6 +142,7 @@ export async function updateOrderStatus(formData: FormData): Promise<void> {
         orderNumber: order.orderNumber,
         publicToken: order.publicToken,
         subtotal: Number(order.subtotal),
+        discountTotal: Number(order.discountTotal),
         items: order.items.map((i) => ({
           name: i.name,
           color: i.color,
@@ -360,7 +364,8 @@ export async function createRefund(
 
       const remaining = remainingCents(
         order.subtotal.toString(),
-        order.refundedTotal.toString()
+        order.refundedTotal.toString(),
+        order.discountTotal.toString()
       );
       if (cents > remaining) return "Amount exceeds the refundable balance.";
 
@@ -432,6 +437,85 @@ export async function createRefund(
   revalidatePath(`/admin/orders/${orderId}`);
   revalidatePath("/admin/activity");
   return null;
+}
+
+export async function createPromo(
+  _prevState: string | null,
+  formData: FormData
+): Promise<string | null> {
+  if (!(await isAdmin())) redirect("/admin/login");
+
+  const code = normalizeCode(String(formData.get("code") ?? ""));
+  const type = String(formData.get("type") ?? "").trim();
+  const value = String(formData.get("value") ?? "").trim();
+  const minSubtotal = String(formData.get("minSubtotal") ?? "0").trim();
+  const maxUsesRaw = String(formData.get("maxUses") ?? "").trim();
+  const expiresRaw = String(formData.get("expiresAt") ?? "").trim();
+
+  if (!code) return "Invalid code.";
+  if (type !== "PERCENT" && type !== "FIXED") return "Invalid type.";
+  const valueNum = Number(value);
+  if (!Number.isFinite(valueNum) || valueNum <= 0) return "Invalid value.";
+  if (type === "PERCENT" && valueNum > 100) return "Percent must be 1-100.";
+  const minNum = Number(minSubtotal);
+  if (!Number.isFinite(minNum) || minNum < 0) return "Invalid minimum.";
+  const maxUses = maxUsesRaw === "" ? null : Number(maxUsesRaw);
+  if (maxUses !== null && (!Number.isInteger(maxUses) || maxUses < 1)) {
+    return "Invalid max uses.";
+  }
+  const expiresAt = expiresRaw === "" ? null : new Date(expiresRaw);
+  if (expiresAt && isNaN(expiresAt.getTime())) return "Invalid expiry.";
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      const created = await tx.promoCode.create({
+        data: {
+          code,
+          type: type as "PERCENT" | "FIXED",
+          value: valueNum,
+          minSubtotal: minNum,
+          maxUses,
+          expiresAt,
+          active: true,
+        },
+      });
+      await writeAuditLog(tx, {
+        action: "promo.created",
+        entityType: "PromoCode",
+        entityId: created.id,
+        details: code,
+      });
+    });
+  } catch (e) {
+    console.error("createPromo failed", e);
+    return "Could not create promo code.";
+  }
+
+  revalidatePath("/admin/promos");
+  return null;
+}
+
+export async function setPromoActive(formData: FormData): Promise<void> {
+  if (!(await isAdmin())) redirect("/admin/login");
+
+  const id = String(formData.get("id") ?? "").trim();
+  const active = String(formData.get("active") ?? "") === "true";
+  if (!id) return;
+
+  const promo = await prisma.promoCode.findUnique({ where: { id }, select: { code: true } });
+  if (!promo) return;
+
+  await prisma.$transaction(async (tx) => {
+    await tx.promoCode.update({ where: { id }, data: { active } });
+    await writeAuditLog(tx, {
+      action: "promo.toggled",
+      entityType: "PromoCode",
+      entityId: id,
+      details: `${promo.code} ${active ? "activated" : "deactivated"}`,
+    });
+  });
+
+  revalidatePath("/admin/promos");
 }
 
 export async function setProductActive(formData: FormData): Promise<void> {
