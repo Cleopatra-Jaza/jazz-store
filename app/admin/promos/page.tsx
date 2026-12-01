@@ -1,4 +1,4 @@
-import { Metadata } from "next";
+﻿import { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { isAdmin } from "@/lib/admin-auth";
@@ -39,10 +39,10 @@ async function PromosContent() {
                 </form>
               </div>
               <p className="text-muted-foreground">
-                {p.type} {String(p.value)} · used {p.usedCount}
-                {p.maxUses ? `/${p.maxUses}` : ""} · min {String(p.minSubtotal)}
-                {p.expiresAt ? ` · expires ${p.expiresAt.toLocaleString()}` : ""}
-                {" · "}
+                {p.type} {String(p.value)}  |  used {p.usedCount}
+                {p.maxUses ? `/${p.maxUses}` : ""}  |  min {String(p.minSubtotal)}
+                {p.expiresAt ? `  |  expires ${p.expiresAt.toLocaleString()}` : ""}
+                {"  |  "}
                 {p.active ? "active" : "inactive"}
               </p>
             </li>
