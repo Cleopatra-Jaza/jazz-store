@@ -21,6 +21,7 @@ Live demo: https://jazz-store.vercel.app
 - Internal admin notes and an audit log with an `/admin/activity` page.
 - Refund records (COD: record only, atomic, optional one-time restock) with a refundable balance.
 - Courier and tracking number on shipping, shown on the public order page.
+- Promo codes (percent or fixed, min subtotal, expiry, max uses, admin management, server-side validation).
 
 ## Tech stack
 
@@ -98,6 +99,7 @@ stateDiagram-v2
 - **Customer self-cancel uses generic errors and a rate limit.** The public cancel action returns the same message for missing/invalid/not-cancellable orders and is rate-limited per IP. Why: avoids leaking order existence or status. Downside: less helpful error messages for legitimate users.
 - **Emails sent with `after()` post-commit.** Confirmation and shipped emails run after the response via `next/server` `after()` and never block checkout or admin actions; failures are logged (order number only) and swallowed. Subjects are fixed strings plus the order number; all dynamic content is HTML-escaped. Why: keeps checkout fast and resilient. Downside: email delivery is best-effort and not retried.
 - **Audit log stores no PII.** Details are short strings such as `JZ-ABC123 PENDING->CONFIRMED`; phone, address, email, name, notes and refund reasons are never stored. Why: limits exposure. Downside: less forensic detail.
+- **Promo redemption inside the order transaction.** Redemption uses a compare-and-set on `usedCount` inside the same transaction as stock decrement and order creation; invalid/expired codes are rejected before any write. Why: atomic and safe under concurrency. Downside: a contended redemption returns a generic "not valid" message; `usedCount` is not restored when an order is later cancelled (documented trade-off).
 
 ## Security notes
 
@@ -113,6 +115,7 @@ Implemented:
 - Public order page selects only the fields it renders (no `adminNote`, `refundedTotal` or refunds).
 - Customer self-cancel rate-limited per IP with generic errors.
 - Audit log contains no PII.
+- Promo codes validated server-side and redeemed atomically inside the order transaction.
 
 Known limitations:
 - Single shared admin password; no roles, audit trail at the user level, or 2FA.
@@ -124,7 +127,7 @@ Known limitations:
 
 ## Testing and CI
 
-152 unit tests (Vitest) across 15 files cover:
+165 unit tests (Vitest) across 16 files cover:
 - `formatPrice` (LKR formatting).
 - `normalizePhone` (Sri Lankan mobile formats and invalid inputs).
 - Rate limiter (allow up to limit, block after, window reset, clear).
@@ -138,8 +141,9 @@ Known limitations:
 - Related products selection (fallback group, ordering, limits).
 - Email templates and HTML escaping.
 - Email sender (mocked fetch: success, failure, missing env, CRLF rejection).
+- Promo code normalization, discount calculation and usability.
 
-Not tested: cart totals/reducer logic, DB-dependent checkout logic (stock, transactions, order creation), admin actions (status transitions, refunds, notes, cancel), `getClientIp`, `generateUniqueSlug`, UI components, and end-to-end flows.
+Not tested: cart totals/reducer logic, DB-dependent checkout logic (stock, transactions, order creation, promo redemption), admin actions (status transitions, refunds, notes, cancel, promo management), `getClientIp`, `generateUniqueSlug`, UI components, and end-to-end flows.
 
 CI runs on push to `main` and pull requests: `npm ci`, `prisma generate`, `npm run lint`, `npm test`, `npm run build` with dummy environment variables.
 
@@ -181,4 +185,4 @@ npm run build
 
 ## Roadmap
 
-Stripe Test Mode; Playwright E2E; promo codes; per-variant stock; image upload; admin roles; packing slip / CSV export.
+Stripe Test Mode; Playwright E2E; packing slip / CSV export; per-variant stock; image upload; admin roles.
