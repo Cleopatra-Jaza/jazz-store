@@ -300,6 +300,11 @@ async function AdminContent({ searchParams }: { searchParams: Promise<{ q?: stri
                   </div>
                 </div>
                 <textarea name="description" defaultValue={p.description} required className="sm:col-span-2 rounded-xl border border-border bg-background px-3 py-2 text-sm" />
+                <select name="color" defaultValue={p.variants[0]?.color ?? ""} className="rounded-xl border border-border bg-background px-3 py-2 text-sm">
+                  {p.variants.map((v) => (
+                    <option key={v.color} value={v.color}>{v.color}</option>
+                  ))}
+                </select>
                 <input name="image" id={`edit-image-${p.slug}`} placeholder="Image URL (optional)" className="sm:col-span-2 rounded-xl border border-border bg-background px-3 py-2 text-sm" />
                 <ImageUpload targetInputId={`edit-image-${p.slug}`} />
                 <button type="submit" className="sm:col-span-2 rounded-full bg-accent px-4 py-2 text-sm text-white">
