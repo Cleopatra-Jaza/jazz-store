@@ -8,6 +8,7 @@ import { OrderStatus } from "@prisma/client";
 import { Prisma } from "@prisma/client";
 import { formatPrice } from "@/data/products";
 import { logout, updateOrderStatus, updateProductPrice, addProduct, setProductActive, updateProduct } from "./actions";
+import ImageUpload from "@/components/ImageUpload";
 import { startOfTodayColombo, startOf7DaysAgoColombo, startOf30DaysAgoColombo } from "@/lib/date-ranges";
 
 export const metadata: Metadata = {
@@ -53,7 +54,7 @@ async function AdminContent({ searchParams }: { searchParams: Promise<{ q?: stri
   ]);
 
   const products = await prisma.product.findMany({
-    select: { slug: true, name: true, price: true, active: true, stock: true, category: true, gender: true, description: true, sizes: true },
+    select: { slug: true, name: true, price: true, active: true, stock: true, category: true, gender: true, description: true, sizes: true, variants: { select: { color: true } } },
     orderBy: { name: "asc" },
   });
 
@@ -226,7 +227,8 @@ async function AdminContent({ searchParams }: { searchParams: Promise<{ q?: stri
           <p className="sm:col-span-2 text-sm font-medium text-foreground">First variant</p>
           <input name="color" placeholder="Colour name" required className="rounded-xl border border-border bg-background px-3 py-2 text-sm" />
           <input name="hex" placeholder="#rrggbb" required className="rounded-xl border border-border bg-background px-3 py-2 text-sm" />
-          <input name="image" placeholder="Image URL or /images/..." required className="sm:col-span-2 rounded-xl border border-border bg-background px-3 py-2 text-sm" />
+          <input name="image" id="product-image" placeholder="Image URL or /images/..." required className="sm:col-span-2 rounded-xl border border-border bg-background px-3 py-2 text-sm" />
+          <ImageUpload targetInputId="product-image" />
           <button type="submit" className="sm:col-span-2 rounded-full bg-accent px-4 py-2 text-sm text-white">
             Create product
           </button>
@@ -298,6 +300,13 @@ async function AdminContent({ searchParams }: { searchParams: Promise<{ q?: stri
                   </div>
                 </div>
                 <textarea name="description" defaultValue={p.description} required className="sm:col-span-2 rounded-xl border border-border bg-background px-3 py-2 text-sm" />
+                <select name="color" defaultValue={p.variants[0]?.color ?? ""} className="rounded-xl border border-border bg-background px-3 py-2 text-sm">
+                  {p.variants.map((v) => (
+                    <option key={v.color} value={v.color}>{v.color}</option>
+                  ))}
+                </select>
+                <input name="image" id={`edit-image-${p.slug}`} placeholder="Image URL (optional)" className="sm:col-span-2 rounded-xl border border-border bg-background px-3 py-2 text-sm" />
+                <ImageUpload targetInputId={`edit-image-${p.slug}`} />
                 <button type="submit" className="sm:col-span-2 rounded-full bg-accent px-4 py-2 text-sm text-white">
                   Save changes
                 </button>
