@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { notFound } from "next/navigation";
 import { isAdmin } from "@/lib/admin-auth";
 import { prisma } from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
 import { formatPrice } from "@/data/products";
 import PrintButton from "@/components/PrintButton";
 
@@ -21,7 +22,9 @@ async function SlipContent({ id }: { id: string }) {
   });
   if (!order) notFound();
 
-  const total = Number(order.subtotal) - Number(order.refundedTotal);
+  const total = new Prisma.Decimal(order.subtotal)
+    .sub(new Prisma.Decimal(order.discountTotal))
+    .sub(new Prisma.Decimal(order.refundedTotal));
 
   return (
     <main className="slip-main">
@@ -51,6 +54,7 @@ async function SlipContent({ id }: { id: string }) {
           <p>{order.phone}</p>
           <p>{order.address}, {order.city}</p>
           {order.notes && <p>Notes: {order.notes}</p>}
+        {order.promoCode && <p>Promo: {order.promoCode} (discount {formatPrice(Number(order.discountTotal))})</p>}
         </div>
         <table>
           <thead>
@@ -73,7 +77,7 @@ async function SlipContent({ id }: { id: string }) {
           </tbody>
         </table>
         <p className="mt-4 text-sm font-semibold">
-          Cash on Delivery, collect {formatPrice(total)}
+          Cash on Delivery, collect {formatPrice(Number(total))}
         </p>
       </div>
     </main>

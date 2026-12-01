@@ -4,14 +4,18 @@ import { prisma } from "@/lib/prisma";
 import { writeAuditLog } from "@/lib/audit";
 import { toCsvField } from "@/lib/csv";
 import { OrderStatus } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 
 export async function GET(request: NextRequest) {
   if (!(await isAdmin())) {
-    return NextResponse.redirect(new URL("/admin/login", request.url));
+    return new NextResponse(null, { status: 401 });
   }
 
-  const status = request.nextUrl.searchParams.get("status")?.trim() || undefined;
-  const where = status ? { status: status as OrderStatus } : {};
+  const rawStatus = request.nextUrl.searchParams.get("status")?.trim();
+  const status = rawStatus && Object.values(OrderStatus).includes(rawStatus as OrderStatus)
+    ? (rawStatus as OrderStatus)
+    : undefined;
+  const where = status ? { status } : {};
 
   const orders = await prisma.order.findMany({
     where,
@@ -24,10 +28,12 @@ export async function GET(request: NextRequest) {
     "orderNumber",
     "createdAt",
     "status",
-    "payment",
+    "paymentNote",
     "itemCount",
     "subtotal",
+    "discountTotal",
     "refundedTotal",
+    "paidTotal",
     "courier",
     "trackingNumber",
   ];
@@ -36,6 +42,9 @@ export async function GET(request: NextRequest) {
   for (const o of orders) {
     const itemCount = o.items.reduce((s, i) => s + i.quantity, 0);
     const createdAt = o.createdAt.toLocaleString("en-GB", { timeZone: "Asia/Colombo" });
+    const paid = new Prisma.Decimal(o.subtotal)
+      .sub(new Prisma.Decimal(o.discountTotal))
+      .sub(new Prisma.Decimal(o.refundedTotal));
     rows.push(
       [
         toCsvField(o.orderNumber ?? o.id.slice(-8).toUpperCase()),
@@ -44,7 +53,9 @@ export async function GET(request: NextRequest) {
         toCsvField("COD"),
         toCsvField(itemCount),
         toCsvField(o.subtotal.toString()),
+        toCsvField(o.discountTotal.toString()),
         toCsvField(o.refundedTotal.toString()),
+        toCsvField(paid.toString()),
         toCsvField(o.courier ?? ""),
         toCsvField(o.trackingNumber ?? ""),
       ].join(",")
