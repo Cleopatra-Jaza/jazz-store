@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { logSafeError } from "@/lib/safe-log";
 import { getClientIp } from "@/lib/admin-auth";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { canCustomerCancel, isValidPublicToken } from "@/lib/customer-cancel";
@@ -84,7 +85,7 @@ export async function cancelOrderByToken(
 
     if (result !== null) return result;
   } catch (e) {
-    console.error("cancelOrderByToken failed", e);
+    logSafeError("cancelOrderByToken failed", e);
     return "Could not cancel this order. Please try again.";
   }
 

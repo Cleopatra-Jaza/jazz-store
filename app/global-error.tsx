@@ -10,7 +10,7 @@ interface GlobalErrorProps {
 
 export default function GlobalError({ error, reset }: GlobalErrorProps) {
   useEffect(() => {
-    console.error(error);
+    console.error("Unhandled error", error.digest);
   }, [error]);
 
   return (

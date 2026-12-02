@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { OrderStatus, Gender, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { logSafeError } from "@/lib/safe-log";
 import {
   isAdmin,
   passwordMatches,
@@ -158,7 +159,7 @@ export async function updateOrderStatus(formData: FormData): Promise<void> {
           const { subject, html, text } = buildShippedEmail(emailOrder, siteUrl);
           await sendEmail({ to: order.email!, subject, html, text });
         } catch (e) {
-          console.error("shipped email failed", e);
+          logSafeError("shipped email failed", e);
         }
       });
     }
@@ -446,7 +447,7 @@ export async function createRefund(
 
     if (result !== null) return result;
   } catch (e) {
-    console.error("createRefund failed", e);
+    logSafeError("createRefund failed", e);
     return "Could not create refund. Please try again.";
   }
 
@@ -504,7 +505,7 @@ export async function createPromo(
       });
     });
   } catch (e) {
-    console.error("createPromo failed", e);
+    logSafeError("createPromo failed", e);
     return "Could not create promo code.";
   }
 
