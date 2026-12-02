@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isAdmin } from "@/lib/admin-auth";
 import { prisma } from "@/lib/prisma";
 import { writeAuditLog } from "@/lib/audit";
-import { toCsvField } from "@/lib/csv";
+import { toCsvField, toCsvNumber } from "@/lib/csv";
 import { OrderStatus } from "@prisma/client";
 import { Prisma } from "@prisma/client";
 
@@ -51,11 +51,11 @@ export async function GET(request: NextRequest) {
         toCsvField(createdAt),
         toCsvField(o.status),
         toCsvField("COD"),
-        toCsvField(itemCount),
-        toCsvField(o.subtotal.toString()),
-        toCsvField(o.discountTotal.toString()),
-        toCsvField(o.refundedTotal.toString()),
-        toCsvField(paid.toString()),
+        toCsvNumber(itemCount),
+        toCsvNumber(o.subtotal.toString()),
+        toCsvNumber(o.discountTotal.toString()),
+        toCsvNumber(o.refundedTotal.toString()),
+        toCsvNumber(paid.toString()),
         toCsvField(o.courier ?? ""),
         toCsvField(o.trackingNumber ?? ""),
       ].join(",")
