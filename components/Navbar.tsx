@@ -30,7 +30,7 @@ export default function Navbar({ menuOpen, onMenuToggle }: NavbarProps) {
             type="button"
             onClick={onMenuToggle}
             aria-expanded={menuOpen}
-            aria-label="Open menu"
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
             className="flex h-9 w-9 items-center justify-center rounded-full border border-border text-foreground hover:bg-surface focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none"
           >
             <span className="sr-only">Open menu</span>
