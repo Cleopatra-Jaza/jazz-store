@@ -10,8 +10,8 @@ interface ErrorPageProps {
 
 export default function ErrorPage({ error, reset }: ErrorPageProps) {
   useEffect(() => {
-    // Surface the error to the console for debugging.
-    console.error(error);
+    // Surface a safe digest to the console for debugging.
+    console.error("Unhandled error", error.digest);
   }, [error]);
 
   return (

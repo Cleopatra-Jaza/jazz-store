@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { logSafeError } from "@/lib/safe-log";
 import { getClientIp } from "@/lib/admin-auth";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { Prisma } from "@prisma/client";
@@ -171,7 +172,7 @@ export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> 
       include: { variants: true },
     });
   } catch (e) {
-    console.error("placeOrder lookup failed", e);
+    logSafeError("placeOrder lookup failed", e);
     return { ok: false, error: "Could not place your order. Please try again." };
   }
   const bySlug = new Map(products.map((p) => [p.slug, p]));
@@ -323,7 +324,7 @@ export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> 
             const { subject, html, text } = buildConfirmationEmail(emailOrder, siteUrl);
             await sendEmail({ to: email, subject, html, text });
           } catch (e) {
-            console.error("confirmation email failed", e);
+            logSafeError("confirmation email failed", e);
           }
         });
       }
@@ -351,7 +352,7 @@ export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> 
       ) {
         continue;
       }
-      console.error("placeOrder failed", e);
+      logSafeError("placeOrder failed", e);
       return { ok: false, error: "Could not place your order. Please try again." };
     }
   }
