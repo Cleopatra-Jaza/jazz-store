@@ -73,7 +73,7 @@ export default function ProductDetail({ product }: ProductDetailProps) {
               className={`absolute inset-0 object-cover transition-opacity duration-500 ${
                 i === selectedVariantIndex ? "opacity-100" : "opacity-0"
               }`}
-              priority
+              priority={i === 0}
             />
           ))}
         </div>

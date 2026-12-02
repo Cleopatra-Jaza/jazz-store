@@ -8,9 +8,10 @@ import { formatPrice } from "@/data/products";
 
 interface ProductCardProps {
   product: Product;
+  priority?: boolean;
 }
 
-export default function ProductCard({ product }: ProductCardProps) {
+export default function ProductCard({ product, priority = false }: ProductCardProps) {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const selectedVariant = product.variants[selectedIndex];
 
@@ -26,7 +27,8 @@ export default function ProductCard({ product }: ProductCardProps) {
               src={variant.image}
               alt={`${product.name} — ${variant.color}`}
               fill
-              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+              sizes="(min-width: 1280px) 25vw, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+              priority={priority && i === 0}
               className={`absolute inset-0 object-cover transition-all duration-500 ${
                 i === selectedIndex ? "opacity-100" : "opacity-0"
               } group-hover:scale-105`}
