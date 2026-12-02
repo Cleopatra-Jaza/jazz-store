@@ -37,7 +37,8 @@ export default function MobileMenu({ open, onClose }: MobileMenuProps) {
       className={`fixed inset-0 z-40 transition-opacity duration-200 ${
         open ? "opacity-100" : "opacity-0 pointer-events-none"
       }`}
-      aria-hidden="true"
+      aria-hidden={!open}
+      inert={!open}
     >
       <div
         className="absolute inset-0 bg-black/60 backdrop-blur-sm"

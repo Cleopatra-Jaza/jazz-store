@@ -175,6 +175,7 @@ export default function ProductGrid({ products: allProducts }: ProductGridProps)
             <select
               value={sort}
               onChange={(e) => setSort(e.target.value)}
+              aria-label="Sort products"
               className="rounded-full border border-border bg-surface px-4 py-1.5 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
             >
               <option value="featured">Featured</option>
@@ -248,6 +249,7 @@ export default function ProductGrid({ products: allProducts }: ProductGridProps)
           <select
             value={sort}
             onChange={(e) => setSort(e.target.value)}
+            aria-label="Sort products"
             className="rounded-full border border-border bg-surface px-4 py-1.5 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
           >
             <option value="featured">Featured</option>

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono, Oswald } from "next/font/google";
 import { CartProvider } from "@/components/CartProvider";
 import { ToastProvider } from "@/components/ToastProvider";
-import CartDrawer from "@/components/CartDrawer";
+import CartDrawerLoader from "@/components/CartDrawerLoader";
 import NavbarShell from "@/components/NavbarShell";
 import Footer from "@/components/Footer";
 import AnnouncementBar from "@/components/AnnouncementBar";
@@ -72,7 +72,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               {children}
             </main>
             <Footer />
-            <CartDrawer />
+            <CartDrawerLoader />
           </CartProvider>
         </ToastProvider>
       </body>

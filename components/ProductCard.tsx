@@ -42,7 +42,7 @@ export default function ProductCard({ product, priority = false }: ProductCardPr
           {product.category}
         </p>
         <Link href={`/products/${product.slug}`}>
-          <h3 className="text-lg font-semibold text-foreground">{product.name}</h3>
+          <h2 className="text-lg font-semibold text-foreground">{product.name}</h2>
         </Link>
         <div className="flex items-baseline gap-1 mt-1">
           <span className="text-rose-500 font-medium">{formatPrice(product.price)}</span>
