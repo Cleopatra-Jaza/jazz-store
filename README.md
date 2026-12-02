@@ -181,16 +181,29 @@ npm run build
 
 ## Screenshots
 
-- `docs/screenshots/home.png`
-- `docs/screenshots/products.png`
-- `docs/screenshots/product-detail.png`
-- `docs/screenshots/cart.png`
-- `docs/screenshots/checkout.png`
-- `docs/screenshots/admin-orders.png`
-- `docs/screenshots/mobile-360.png`
-- `docs/screenshots/admin-dashboard.png`
-- `docs/screenshots/admin-order-detail.png`
-- `docs/screenshots/order-tracking.png`
+### Storefront
+
+![Home page](docs/screenshots/home.png)
+
+![Products listing](docs/screenshots/products.png)
+
+![Product detail](docs/screenshots/product-detail.png)
+
+![Cart](docs/screenshots/cart.png)
+
+![Checkout](docs/screenshots/checkout.png)
+
+![Mobile layout at 360px](docs/screenshots/mobile-360.png)
+
+### Admin and order tracking
+
+![Admin dashboard](docs/screenshots/admin-dashboard.png)
+
+![Admin order detail](docs/screenshots/admin-order-detail.png)
+
+![Admin orders list](docs/screenshots/admin-orders.png)
+
+![Order tracking](docs/screenshots/order-tracking.png)
 
 ## Roadmap
 
