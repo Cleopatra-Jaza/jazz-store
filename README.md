@@ -22,6 +22,10 @@ Live demo: https://jazz-store.vercel.app
 - Refund records (COD: record only, atomic, optional one-time restock) with a refundable balance.
 - Courier and tracking number on shipping, shown on the public order page.
 - Promo codes (percent or fixed, min subtotal, expiry, max uses, admin management, server-side validation).
+- Image upload to Supabase Storage with magic-byte validation, a 2 MB cap, and random filenames.
+- Packing slip for each order on the admin order detail page.
+- CSV export of orders; numeric columns are written without formula-escaping.
+- Safe error logging that never prints error messages (only a fixed label, error name and a safe code).
 
 ## Tech stack
 
@@ -122,12 +126,14 @@ Known limitations:
 - Rate limiter is per-instance and resets on cold start.
 - No CSRF token beyond `SameSite` cookie attribute.
 - Public order tokens are bearer links; there is no expiry or revocation.
-- No file upload; images are URL/path strings validated against an allowlist.
+- No online payments; checkout is cash-on-delivery only.
+- DB-dependent actions (checkout, refunds, promo redemption, admin writes) are not integration-tested.
 - Emails are best-effort with no retry queue.
+- `npm audit --omit=dev` reports 5 vulnerabilities (1 critical, 4 high) in tooling-only dependencies (cross-spawn via eslint and the prisma CLI; effect and fast-uri via the prisma CLI); no runtime (next/react) dependency is affected.
 
 ## Testing and CI
 
-173 unit tests (Vitest) across 17 files cover:
+209 unit tests (Vitest) across 20 files cover:
 - `formatPrice` (LKR formatting).
 - `normalizePhone` (Sri Lankan mobile formats and invalid inputs).
 - Rate limiter (allow up to limit, block after, window reset, clear).
@@ -142,6 +148,7 @@ Known limitations:
 - Email templates and HTML escaping.
 - Email sender (mocked fetch: success, failure, missing env, CRLF rejection).
 - Promo code normalization, discount calculation and usability.
+- Safe error logging (`logSafeError`): messages, stack, meta and cause are never logged; only label, error name and a safe code.
 
 Not tested: cart totals/reducer logic, DB-dependent checkout logic (stock, transactions, order creation, promo redemption), admin actions (status transitions, refunds, notes, cancel, promo management), `getClientIp`, `generateUniqueSlug`, UI components, and end-to-end flows.
 
@@ -187,4 +194,4 @@ npm run build
 
 ## Roadmap
 
-Stripe Test Mode; per-variant stock; image upload; admin roles.
+Stripe Test Mode; per-variant stock; admin roles.
