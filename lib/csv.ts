@@ -9,3 +9,13 @@ export function toCsvField(value: unknown): string {
   }
   return s;
 }
+
+export function toCsvNumber(value: unknown): string {
+  if (typeof value === "number") {
+    return String(value);
+  }
+  if (typeof value === "string" && /^-?\d+(\.\d+)?$/.test(value)) {
+    return value;
+  }
+  return toCsvField(value);
+}
