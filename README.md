@@ -156,6 +156,19 @@ End-to-end (Playwright, Chromium): 11 tests total. 10 run in CI without a databa
 
 CI runs on push to `main` and pull requests: `npm ci`, `prisma generate`, `npm run lint`, `npm test`, `npm run build` with dummy environment variables.
 
+### Lighthouse (mobile, production)
+
+Lighthouse 13 mobile preset with simulated throttling against `https://jazz-store.vercel.app`:
+
+| Page | | Performance | Accessibility | Best Practices | SEO |
+|---|---|---|---|---|---|
+| Home (`/`) | Before | 67 | 96 | 100 | 100 |
+| Home (`/`) | After | 95 | 100 | 100 | 100 |
+| Products (`/products`) | Before | 71 | 89 | 100 | 100 |
+| Products (`/products`) | After | 97 | 100 | 100 | 100 |
+| Product detail (`/products/apex-oversized-tee`) | Before | 80 | 96 | 100 | 92 |
+| Product detail (`/products/apex-oversized-tee`) | After | 97 | 100 | 100 | 92 |
+
 ## Local setup
 
 ```bash
