@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/anim/hero.svg" alt="Jazz motorsport apparel" width="100%"></p>
+
 # Jazz — Motorsport Apparel
 
 Motorsport streetwear built for the track and the street. A Next.js 16 storefront with a cart, cash-on-delivery checkout, and a password-protected admin for orders and products.
@@ -6,7 +8,9 @@ Live demo: https://jazz-store.vercel.app
 
 ![CI](https://github.com/Cleopatra-Jaza/jazz-store/actions/workflows/ci.yml/badge.svg)
 
-## Features
+<p align="center"><img src="docs/anim/flow.svg" alt="Order status flow" width="100%"></p>
+
+## <img src="docs/anim/sec-1.svg" alt="Features" width="100%">
 
 - Storefront: home, shop with search/sort/price filter, product detail with color/size selection.
 - Cart (client-side, persisted to localStorage) with quantity controls and availability checks.
@@ -27,7 +31,7 @@ Live demo: https://jazz-store.vercel.app
 - CSV export of orders; numeric columns are written without formula-escaping.
 - Safe error logging that never prints error messages (only a fixed label, error name and a safe code).
 
-## Tech stack
+## <img src="docs/anim/sec-2.svg" alt="Tech stack" width="100%">
 
 | Layer | Technology |
 |---|---|
@@ -40,7 +44,7 @@ Live demo: https://jazz-store.vercel.app
 | Testing | Vitest 5.1.2 |
 | CI | GitHub Actions (`.github/workflows/ci.yml`) |
 
-## Architecture
+## <img src="docs/anim/sec-3.svg" alt="Architecture" width="100%">
 
 Next.js App Router with **Cache Components** enabled. Static shells render immediately; dynamic data (products, params, cookies) is fetched inside `<Suspense>` boundaries and streamed. Admin pages force dynamic rendering via `await connection()` before reading cookies.
 
@@ -88,7 +92,7 @@ stateDiagram-v2
   CANCELLED --> [*]
 ```
 
-## Key design decisions and trade-offs
+## <img src="docs/anim/sec-4.svg" alt="Key design decisions and trade-offs" width="100%">
 
 - **Transactional checkout with atomic stock decrement.** Stock is decremented with `updateMany({ where: { stock: { gte: qty } } })` inside a `prisma.$transaction`. Why: prevents overselling under concurrent checkouts. Downside: a failed insert after a successful decrement rolls back the whole transaction, but the friendly pre-check is advisory only.
 - **`stockDeducted` guard on cancellation.** Cancelling an order restores stock only when `stockDeducted` is true, then flips it to false. Why: makes cancellation idempotent and safe to retry. Downside: requires the flag to stay in sync with actual stock changes.
@@ -105,7 +109,7 @@ stateDiagram-v2
 - **Audit log stores no PII.** Details are short strings such as `JZ-ABC123 PENDING->CONFIRMED`; phone, address, email, name, notes and refund reasons are never stored. Why: limits exposure. Downside: less forensic detail.
 - **Promo redemption inside the order transaction.** Redemption uses a compare-and-set on `usedCount` inside the same transaction as stock decrement and order creation; invalid/expired codes are rejected before any write. Why: atomic and safe under concurrency. Downside: a contended redemption returns a generic "not valid" message; `usedCount` is not restored when an order is later cancelled (documented trade-off).
 
-## Security notes
+## <img src="docs/anim/sec-5.svg" alt="Security notes" width="100%">
 
 Implemented:
 - Security headers: `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options` (see `next.config.ts`).
@@ -131,7 +135,7 @@ Known limitations:
 - Emails are best-effort with no retry queue.
 - `npm audit --omit=dev` reports 5 vulnerabilities (1 critical, 4 high) in tooling-only dependencies (cross-spawn via eslint and the prisma CLI; effect and fast-uri via the prisma CLI); no runtime (next/react) dependency is affected.
 
-## Testing and CI
+## <img src="docs/anim/sec-6.svg" alt="Testing and CI" width="100%">
 
 209 unit tests (Vitest) across 20 files cover:
 - `formatPrice` (LKR formatting).
@@ -169,7 +173,7 @@ Lighthouse 13 mobile preset with simulated throttling against `https://jazz-stor
 | Product detail (`/products/apex-oversized-tee`) | Before | 80 | 96 | 100 | 92 |
 | Product detail (`/products/apex-oversized-tee`) | After | 97 | 100 | 100 | 92 |
 
-## Local setup
+## <img src="docs/anim/sec-7.svg" alt="Local setup" width="100%">
 
 ```bash
 npm install
@@ -192,7 +196,7 @@ npm test
 npm run build
 ```
 
-## Screenshots
+## <img src="docs/anim/sec-8.svg" alt="Screenshots" width="100%">
 
 ### Storefront
 
@@ -218,6 +222,6 @@ npm run build
 
 ![Order tracking](docs/screenshots/order-tracking.png)
 
-## Roadmap
+## <img src="docs/anim/sec-9.svg" alt="Roadmap" width="100%">
 
 Stripe Test Mode; per-variant stock; admin roles.
